@@ -431,45 +431,45 @@ body:has(.sidebar:not(.collapsed)) .page {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-/* 1. حاوية زر الحذف: مخفية افتراضياً في الزاوية العلوية للصورة */
-.video-card .video-actions-menu {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    z-index: 25;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.25s ease, visibility 0.25s ease;
+}.video-actions-menu {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  z-index: 25;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s ease, visibility .2s ease;
 }
 
-/* 2. إظهار السلة عند تمرير الماوس على الفيديو أو لمسه */
+/* إظهار السلة عند تمرير الماوس على البطاقة أو لمسها */
 .video-card:hover .video-actions-menu,
 .video-card:focus-within .video-actions-menu {
-    opacity: 1;
-    visibility: visible;
+  opacity: 1;
+  visibility: visible;
 }
 
-/* 3. شكل أيقونة السلة فقط (دائرة شفافة أنيقة) */
+/* شكل أيقونة السلة فقط */
 .video-action-btn {
-    background-color: rgba(0, 0, 0, 0.7);
-    color: #ffffff;
-    border: none;
-    border-radius: 50%;
-    width: 35px;
-    height: 35px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 15px;
-    transition: background-color 0.2s ease, transform 0.2s ease;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, .82);
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color .2s ease, transform .15s ease;
 }
 
-/* 4. تحول لون الدائرة للأحمر عند وضع المؤشر على السلة نفسها */
+/* تلوين السلة بالأحمر عند الوقوف عليها */
 .video-action-btn:hover {
-    background-color: #dc3545;
-    transform: scale(1.1);
+  background: #dc3545;
+  transform: scale(1.1);
 }
 
 /* ============ أزرار عامة ============ */
