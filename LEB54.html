@@ -7,7 +7,7 @@
     <title>LEB-TUBE - منصة الفيديوهات العربية</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
  <style>
-  /* ============ المتغيرات والأساسيات ============ */
+ 
 :root {
   --bg-primary: #0f0f0f;
   --bg-secondary: #181818;
@@ -1758,7 +1758,7 @@ body:has(.sidebar:not(.collapsed)) .page {
                     <button class="nav-btn next-btn" onclick="playNextVideo()" aria-label="الفيديو التالي">
                         <i class="fas fa-chevron-left"></i>
                     </button>
-                    <div class="video-player-title" id="playerTitle">مشغل الفيديو</div>
+                    <div class="video-player-title" id="playerTitle">LEB-TUBE</div>
                 </div>
 
 
@@ -3563,53 +3563,65 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
         }
 
       
+async function loginUser() {
+    const msgBox = document.getElementById('loginMessage');
+    
+    try {
+        const email = document.getElementById('loginEmail').value.trim();
+        const password = document.getElementById('loginPassword').value;
 
-        async function loginUser() {
-            const email = document.getElementById('loginEmail').value.trim();
-            const password = document.getElementById('loginPassword').value;
-
-            if (!email || !password) {
+        if (!email || !password) {
+            if (typeof showMessage === 'function') {
                 showMessage('loginMessage', 'يرجى ملء جميع الحقول المطلوبة', 'error');
-                return;
+            } else if (msgBox) {
+                msgBox.style.display = 'block';
+                msgBox.innerText = 'يرجى ملء جميع الحقول المطلوبة';
             }
-
-            const loginBtn = document.getElementById('loginBtn');
-            const originalText = loginBtn.innerHTML;
-            loginBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري تسجيل الدخول...';
-            loginBtn.disabled = true;
-
-            try {
-                const userCredential = await auth.signInWithEmailAndPassword(email, password);
-                const user = userCredential.user;
-
-                await database.ref('users/' + user.uid).update({
-                    lastLogin: new Date().toISOString()
-                });
-
-                showMessage('loginMessage', 'تم تسجيل الدخول بنجاح!', 'success');
-
-                setTimeout(() => {
-                    showPage('home-page');
-                }, 1500);
-
-            } catch (error) {
-                console.error('❌ خطأ في تسجيل الدخول:', error);
-                let errorMessage = 'حدث خطأ أثناء تسجيل الدخول';
-
-                if (error.code === 'auth/user-not-found') {
-                    errorMessage = 'المستخدم غير موجود';
-                } else if (error.code === 'auth/wrong-password') {
-                    errorMessage = 'كلمة المرور غير صحيحة';
-                } else if (error.code === 'auth/invalid-email') {
-                    errorMessage = 'البريد الإلكتروني غير صالح';
-                }
-
-                showMessage('loginMessage', errorMessage, 'error');
-            } finally {
-                loginBtn.innerHTML = originalText;
-                loginBtn.disabled = false;
-            }
+            return;
         }
+
+        // التحقق من وجود Firebase
+        if (typeof auth === 'undefined') {
+            throw new Error('متغير auth غير معرّف! تأكد من تهيئة Firebase قبل هذا الكود.');
+        }
+
+        const loginBtn = document.getElementById('loginBtn');
+        const originalText = loginBtn.innerHTML;
+        loginBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري تسجيل الدخول...';
+        loginBtn.disabled = true;
+
+        const userCredential = await auth.signInWithEmailAndPassword(email, password);
+        const user = userCredential.user;
+
+        if (typeof database !== 'undefined') {
+            await database.ref('users/' + user.uid).update({
+                lastLogin: new Date().toISOString()
+            });
+        }
+
+        showMessage('loginMessage', 'تم تسجيل الدخول بنجاح!', 'success');
+
+        setTimeout(() => {
+            showPage('home-page');
+        }, 1500);
+
+    } catch (error) {
+        // إظهار الخطأ الحقيقي مباشرة على الشاشة
+        if (msgBox) {
+            msgBox.style.display = 'block';
+            msgBox.style.color = 'red';
+            msgBox.innerText = 'السبب التقني: ' + (error.code || '') + ' - ' + error.message;
+        } else {
+            alert('خطأ: ' + error.message);
+        }
+    } finally {
+        const loginBtn = document.getElementById('loginBtn');
+        if (loginBtn) {
+            loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> تسجيل الدخول';
+            loginBtn.disabled = false;
+        }
+    }
+}
 
         function logout() {
             auth.signOut()
