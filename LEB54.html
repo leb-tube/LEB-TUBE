@@ -2736,32 +2736,37 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
             alert(videoInfo);
         }
 
-   function createVideoCard(video) {
-            const videoCard = document.createElement('div');
-            videoCard.className = 'video-card';
-            videoCard.setAttribute('data-video-id', video.id);
+  function createVideoCard(video) {
+    const videoCard = document.createElement('div');
+    videoCard.className = 'video-card';
+    videoCard.setAttribute('data-video-id', video.id);
 
-            const isLiked = currentUser && Array.isArray(userLikedVideos) && userLikedVideos.includes(video.id);
+    // جلب المستخدم الحالي مباشرة من Firebase Auth لضمان الدقة
+    const activeUser = auth.currentUser || currentUser;
+    
+    // التحقق من أن المستخدم هو صاحب الفيديو أو مدير
+    const isOwner = activeUser && video.userId && (activeUser.uid === video.userId);
+    const adminUser = typeof isAdmin === 'function' ? isAdmin() : false;
+    const canDelete = isOwner || adminUser;
 
-            const canDelete = canDeleteVideo(video);
+    const isLiked = activeUser && Array.isArray(userLikedVideos) && userLikedVideos.includes(video.id);
+    const defaultThumb = 'https://placehold.co';
 
-            videoCard.innerHTML = `
-        <div class="video-thumbnail">
-            <img src="${video.thumbnail || 'https://via.placeholder.com/300x180/333333/666666?text=No+Thumbnail'}" 
-                 alt="${video.title}" 
-                 onerror="this.src='https://via.placeholder.com/300x180/333333/666666?text=No+Thumbnail'">
+    videoCard.innerHTML = `
+        <div class="video-thumbnail" style="position: relative;">
+            <img src="${video.thumbnail || defaultThumb}" 
+                 alt="${video.title || 'فيديو'}" 
+                 onerror="this.onerror=null; this.src='${defaultThumb}';">
             <div class="video-duration">${video.duration || '--:--'}</div>
             <div class="video-play-overlay">
                 <button class="play-card-btn" onclick="event.stopPropagation(); playVideo('${video.id}')">
                     <i class="fas fa-play"></i>
                 </button>
-             </div>
+            </div>
             ${canDelete ? `
-            <div class="video-actions-menu" style="position: absolute; top: 8px; right: 8px; z-index: 20;">
-                <button class="video-action-btn" onclick="event.stopPropagation(); deleteVideo('${video.id}')" 
-                        title="حذف الفيديو" 
-                        style="background: #dc3545; color: #fff; border: none; border-radius: 6px; padding: 5px 10px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 4px;">
-                    <i class="fas fa-trash"></i> <span>حذف</span>
+            <div class="video-actions-menu">
+                <button class="video-action-btn" onclick="event.stopPropagation(); deleteVideo('${video.id}')" title="حذف الفيديو">
+                    <i class="fas fa-trash"></i>
                 </button>
             </div>
             ` : ''}
@@ -2788,7 +2793,6 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
     return videoCard;
 }
 
-           
 
 
         function showVideoActions(videoId) {
