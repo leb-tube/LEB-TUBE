@@ -2755,17 +2755,14 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                 <button class="play-card-btn" onclick="event.stopPropagation(); playVideo('${video.id}')">
                     <i class="fas fa-play"></i>
                 </button>
-            </div>
+             </div>
             ${canDelete ? `
-            <div class="video-actions-menu">
-                <button class="video-action-btn" onclick="event.stopPropagation(); deleteVideo('${video.id}')" title="${isAdmin() ? 'حذف كمدير' : 'حذف الفيديو'}">
-                    <i class="fas fa-trash"></i>
+            <div class="video-actions-menu" style="position: absolute; top: 8px; right: 8px; z-index: 20;">
+                <button class="video-action-btn" onclick="event.stopPropagation(); deleteVideo('${video.id}')" 
+                        title="حذف الفيديو" 
+                        style="background: #dc3545; color: #fff; border: none; border-radius: 6px; padding: 5px 10px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 4px;">
+                    <i class="fas fa-trash"></i> <span>حذف</span>
                 </button>
-                ${isAdmin() ? `
-                <button class="video-action-btn" onclick="event.stopPropagation(); showVideoInfo('${video.id}')" title="معلومات الفيديو">
-                    <i class="fas fa-info-circle"></i>
-                </button>
-                ` : ''}
             </div>
             ` : ''}
         </div>
@@ -2777,20 +2774,21 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                 <div class="video-meta">
                     <span>${video.views || 0} مشاهدة</span>
                     <span>•</span>
-                    <span>${formatDate(video.createdAt)}</span>
+                    <span>${typeof formatDate === 'function' ? formatDate(video.createdAt) : ''}</span>
                     ${isLiked ? '<span>•</span><span><i class="fas fa-thumbs-up" style="color: var(--primary-color);"></i></span>' : ''}
-                    ${isAdmin() && video.userId ? `<span>•</span><span style="color: #ff4757;"><i class="fas fa-crown"></i></span>` : ''}
                 </div>
             </div>
         </div>
     `;
 
-            videoCard.addEventListener('click', () => {
-                playVideo(video.id);
-            });
+    videoCard.addEventListener('click', () => {
+        playVideo(video.id);
+    });
 
-            return videoCard;
-        }
+    return videoCard;
+}
+
+           
 
 
         function showVideoActions(videoId) {
