@@ -1552,14 +1552,19 @@ body:has(.sidebar:not(.collapsed)) .page {
             </a>
         </div>
 
-        <div class="search-container">
-            <div class="search-box">
-                <input type="text" placeholder="البحث عن فيديوهات...">
-                <button class="search-btn">
-                    <i class="fas fa-search"></i>
-                </button>
-            </div>
-        </div>
+       <div class="search-container">
+    <div class="search-box">
+        <input type="search" 
+               name="video_search_box" 
+               autocomplete="off" 
+               readonly 
+               onfocus="this.removeAttribute('readonly');" 
+               placeholder="البحث عن فيديوهات...">
+        <button type="button" class="search-btn">
+            <i class="fas fa-search"></i>
+        </button>
+    </div>
+</div>
 
         <div class="header-nav">
             <button class="icon-btn" onclick="showAddVideoModal()">
