@@ -4930,6 +4930,108 @@ async function toggleDislike() {
     dislikeBtn.classList.toggle('active', !alreadyDisliked);
     dislikeBtn.querySelector('i').className = alreadyDisliked ? 'far fa-thumbs-down' : 'fas fa-thumbs-down';
 }
+// قسم الماوس //
+// دالة موحدة لبدء المعاينة على أي بطاقة (تُستخدم للماوس وللهاتف معاً)
+function startCardPreview(card, delay = 10) {
+    if (!card || card === activePreviewCard) return;
+
+    clearTimeout(previewDelayTimer);
+    if (activePreviewCard) {
+        activePreviewCard.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
+        activePreviewCard = null;
+    }
+
+    activePreviewCard = card;
+    const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
+    if (!thumbBox) return;
+
+    previewDelayTimer = setTimeout(() => {
+        if (activePreviewCard !== card) return;
+
+        const img = thumbBox.querySelector('img');
+        const imgSrc = img ? img.src : '';
+        const ytMatch = imgSrc.match(/\/vi\/([^\/]+)\//);
+        let ytId = ytMatch ? ytMatch[1] : null;
+        let videoUrl = '';
+
+        const cardId = card.getAttribute('data-video-id');
+        if (!ytId && typeof videos !== 'undefined' && Array.isArray(videos)) {
+            const found = cardId
+                ? videos.find(v => v.id === cardId)
+                : videos.find(v => v.thumbnail === imgSrc);
+            if (found) {
+                ytId = found.videoId || '';
+                videoUrl = found.url || '';
+            }
+        }
+
+        if ((ytId || videoUrl) && !thumbBox.querySelector('.hover-preview-frame')) {
+            thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl));
+
+            const frame = thumbBox.querySelector('.hover-preview-frame');
+            if (frame) {
+                const showFrameAndSync = () => {
+                    setTimeout(() => {
+                        if (frame) frame.classList.add('is-ready');
+                    }, 350);
+                    setTimeout(() => syncFrameAudio(frame, isPreviewMuted), 800);
+                };
+
+                if (frame.tagName === 'IFRAME') {
+                    frame.addEventListener('load', showFrameAndSync, { once: true });
+                    setTimeout(showFrameAndSync, 1200);
+                } else {
+                    frame.addEventListener('playing', () => frame.classList.add('is-ready'), { once: true });
+                    syncFrameAudio(frame, isPreviewMuted);
+                }
+            }
+        }
+    }, delay);
+}
+
+// 1. للكمبيوتر (أجهزة الماوس)
+document.addEventListener('mouseover', (e) => {
+    if (window.matchMedia('(hover: none)').matches) return;
+    const card = e.target.closest('.video-card, .suggested-video');
+    if (card) startCardPreview(card, 10);
+});
+
+// 2. للهاتف والتابلت (تشغيل البطاقة الظاهرة في منتصف الشاشة أثناء التمرير)
+let mobileScrollTimer = null;
+function handleMobileScrollPreview() {
+    if (!window.matchMedia('(hover: none)').matches) return;
+
+    clearTimeout(mobileScrollTimer);
+    mobileScrollTimer = setTimeout(() => {
+        const cards = document.querySelectorAll('.video-card, .suggested-video');
+        if (!cards.length) return;
+
+        const screenCenter = window.innerHeight / 2;
+        let closestCard = null;
+        let minDistance = Infinity;
+
+        cards.forEach(card => {
+            const rect = card.getBoundingClientRect();
+            // التأكد أن البطاقة مرئية داخل الشاشة
+            if (rect.top >= 0 && rect.bottom <= window.innerHeight) {
+                const cardCenter = rect.top + rect.height / 2;
+                const distance = Math.abs(screenCenter - cardCenter);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    closestCard = card;
+                }
+            }
+        });
+
+        if (closestCard) {
+            startCardPreview(closestCard, 150);
+        }
+    }, 250); // ينتظر توقف التمرير لربع ثانية ثم يشغّل الفيديو الأوسط
+}
+
+window.addEventListener('scroll', handleMobileScrollPreview, { passive: true });
+window.addEventListener('load', handleMobileScrollPreview);
+
     </script>
 </body>
 
