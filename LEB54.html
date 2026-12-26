@@ -1961,7 +1961,7 @@ body:has(.sidebar:not(.collapsed)) .page {
                         </iframe>
                     </div>
                     <div class="video-player-info">
-                        <h1 class="video-player-title-large" id="videoTitle">عنوان الفيديو</h1>
+                        <h1 class="video-player-title-large" id="videoTitlelarge">عنوان الفيديو</h1>
                         <div class="video-player-stats">
                             <div class="video-views" id="videoViews">0 مشاهدة</div>
                             <div class="video-actions">
@@ -2864,6 +2864,7 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
             const videoIframe = document.getElementById('videoIframe');
             const videoIframeContainer = document.getElementById('videoIframeContainer');
             const videoTitle = document.getElementById('videoTitle');
+            const videoTitlelarge = document.getElementById('videoTitlelarge'); 
             const videoViews = document.getElementById('videoViews');
             const channelName = document.getElementById('channelName');
             const channelAvatar = document.getElementById('channelAvatar');
@@ -2875,6 +2876,7 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
             const dislikeBtn = document.getElementById('dislikeBtn');
             const subscribeBtn = document.getElementById('subscribeBtn');
 
+            videoTitlelarge.textContent = video.title ||'بدون عنوان ' ; 
             videoTitle.textContent = video.title || 'بدون عنوان';
             videoViews.textContent = `${video.views || 0} مشاهدة`;
             channelName.textContent = video.userName || 'مستخدم';
