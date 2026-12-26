@@ -1389,6 +1389,72 @@ body:has(.sidebar:not(.collapsed)) .page {
   .suggested-thumbnail { width: 110px; }
   .video-grid { gap: 16px; }
 }
+     /* تنسيق حاوية التعليق لضمان تموضع الزر بدقة */
+.comment {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  transition: background-color 0.2s ease;
+}
+
+.comment:hover {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
+/* زر الحذف - مخفي افتراضياً */
+.delete-comment-btn {
+  position: absolute;
+  top: 10px;
+  left: 10px; /* مناسب للغة العربية RTL - اجعله right: 10px إذا كان موقعك LTR */
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background-color: transparent;
+  color: #8a8d91;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  
+  /* إخفاء الزر مع تأثير ظهور ناعم */
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.85);
+  transition: all 0.2s ease;
+}
+
+/* إظهار الزر عند تمرير الماوس على التعليق أو التركيز عليه */
+.comment:hover .delete-comment-btn,
+.comment:focus-within .delete-comment-btn {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+}
+
+/* تأثير عند تمرير الماوس على زر السلة نفسه */
+.delete-comment-btn:hover {
+  background-color: rgba(255, 71, 87, 0.12);
+  color: #ff4757;
+  transform: scale(1.08);
+}
+
+.delete-comment-btn:active {
+  transform: scale(0.95);
+}
+
+/* إظهار الزر دائماً وبشكل خفيف على شاشات اللمس (الجوال) لعدم وجود hover */
+@media (hover: none) {
+  .delete-comment-btn {
+    opacity: 0.65;
+    visibility: visible;
+    transform: scale(1);
+  }
+}
+
     </style>
 </head>
 
