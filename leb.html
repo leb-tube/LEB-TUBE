@@ -2987,110 +2987,34 @@ function showPage(pageId) {
             document.getElementById('youtubeSourceSection').style.display = source === 'youtube' ? 'block' : 'none';
             document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
         }
-// استقبال كود الفيديو تلقائياً فور انتهاء الرفع داخل إطار Boomstream
-window.addEventListener('message', function(event) {
-    if (!event.origin.includes('boomstream.com')) return;
+ const ALLOWED_ORIGINS = new Set([
+    'https://boomstream.com',
+    'https://www.boomstream.com',
+]);
 
-    console.log('📩 بيانات الفيديو من Boomstream:', event.data);
+window.addEventListener('message', function (event) {
+    if (!ALLOWED_ORIGINS.has(event.origin)) return;
 
     let data = event.data;
     if (typeof data === 'string') {
-        try { data = JSON.parse(data); } catch (e) {}
+        try { data = JSON.parse(data); } catch { return; }
     }
+    if (!data || typeof data !== 'object') return;
 
-    const mediaCode = data?.code || data?.Code || data?.media?.code;
-    if (mediaCode) {
-        document.getElementById('uploadedBoomstreamCode').value = mediaCode;
-        showMessage('addVideoMessage', 'تم رفع الفيديو إلى Boomstream بنجاح! اضغط على إضافة لحفظه.', 'success');
-    }
-});
+    const rawCode = data.code ?? data.Code ?? data.media?.code;
+    const mediaCode = rawCode != null ? String(rawCode) : '';
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(mediaCode)) return;
 
-async function addVideo() {
-    if (!currentUser) {
-        showMessage('addVideoMessage', 'يجب تسجيل الدخول لإضافة فيديو', 'error');
-        return;
-    }
+    const hidden = document.getElementById('uploadedBoomstreamCode');
+    if (hidden) hidden.value = mediaCode;
 
-    const source = document.querySelector('input[name="videoSource"]:checked')?.value || 'youtube';
-    const titleInput = document.querySelector('#addVideoModal #videoTitle') || document.getElementById('videoTitle');
-    const title = titleInput?.value.trim() || '';
-    const description = document.getElementById('videoDescription').value.trim();
-    const category = document.getElementById('videoCategory').value;
-
-    if (!title) {
-        showMessage('addVideoMessage', 'يرجى إدخال عنوان الفيديو', 'error');
-        return;
-    }
+    showMessage('addVideoMessage',
+        'تم رفع الفيديو إلى Boomstream بنجاح! اضغط على إضافة لحفظه.',
+        'success');
 
     const addBtn = document.querySelector('#addVideoModal .btn-primary');
-    const originalText = addBtn.innerHTML;
-    addBtn.disabled = true;
-
-    try {
-        let videoData = {
-            title,
-            description,
-            userId: currentUser.uid,
-            userName: currentUser.displayName || 'مستخدم',
-            views: 0,
-            likes: 0,
-            dislikes: 0,
-            category,
-            createdAt: new Date().toISOString(),
-            duration: '--:--'
-        };
-
-        if (source === 'youtube') {
-            const url = document.getElementById('videoUrl').value.trim();
-            if (!url) throw new Error('يرجى إدخال رابط YouTube');
-
-            const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-            const videoId = ytMatch ? ytMatch[1] : null;
-            if (!videoId) throw new Error('رابط YouTube غير صالح');
-
-            videoData = {
-                ...videoData,
-                url,
-                videoId,
-                platform: 'youtube',
-                thumbnail: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
-            };
-
-        } else { // Boomstream
-            const mediaCode = document.getElementById('uploadedBoomstreamCode')?.value.trim();
-            if (!mediaCode) {
-                throw new Error('يرجى اختيار ورفع الفيديو داخل إطار Boomstream أولاً والانتظار حتى يكتمل الرفع');
-            }
-
-            videoData = {
-                ...videoData,
-                url: `https://boomstream.com{mediaCode}`,
-                videoId: mediaCode,
-                platform: 'boomstream',
-                thumbnail: 'https://placehold.co',
-                resourceType: 'video'
-            };
-        }
-
-        const videoRef = database.ref('videos').push();
-        await videoRef.set(videoData);
-
-        showMessage('addVideoMessage', 'تم إضافة الفيديو بنجاح!', 'success');
-        setTimeout(() => {
-            document.getElementById('uploadedBoomstreamCode').value = '';
-            closeAddVideoModal();
-            loadVideos();
-        }, 1500);
-
-    } catch (error) {
-        console.error('❌ خطأ في إضافة الفيديو:', error);
-        showMessage('addVideoMessage', error.message || 'حدث خطأ في إضافة الفيديو', 'error');
-    } finally {
-        addBtn.innerHTML = originalText;
-        addBtn.disabled = false;
-    }
-}
-
+    if (addBtn) addBtn.disabled = false;
+});
 
 // متغير لحفظ تفضيل المستخدم للصوت (يُقرأ من localStorage ليبقى محفوظاً)
 let isPreviewMuted = localStorage.getItem('previewMuted') !== 'false';
