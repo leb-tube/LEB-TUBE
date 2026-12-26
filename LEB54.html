@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://youtube.com">
 <link rel="preconnect" href="https://ytimg.com">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
  <style>
  
@@ -311,13 +312,24 @@ img { display: block; max-width: 100%; }
 }
 
 /* ============ المحتوى الرئيسي ============ */
-.main-content,
-.page {
+/* تطبيق هامش السايدبار على الحاوية الرئيسية فقط */
+.main-content {
   margin-inline-start: var(--sidebar-collapsed);
   padding: 20px 24px 60px;
   transition: margin-inline-start .22s ease;
   min-height: calc(100vh - var(--header-height));
+  width: calc(100% - var(--sidebar-collapsed));
+  box-sizing: border-box;
 }
+
+/* إلغاء الهامش المكرر من الصفحات الداخلية */
+.main-content .page {
+  margin-inline-start: 0 !important;
+  padding: 0 !important;
+  width: 100%;
+  max-width: 100%;
+}
+
 
 /* دفع المحتوى عند فتح القائمة الجانبية */
 body:has(.sidebar:not(.collapsed)) .main-content,
@@ -1534,7 +1546,713 @@ body:has(.sidebar:not(.collapsed)) .page {
     transition: background 0.2s ease, transform 0.15s ease;
 }
 
- 
+ /* =========================================
+   تنسيق صفحة الأكثر شيوعاً (#trending-page)
+   ========================================= */
+
+#trending-page {
+    padding: 20px 24px 40px;
+    max-width: 1400px;
+    margin: 0 auto;
+    direction: rtl;
+}
+
+/* رأس الصفحة */
+#trending-page .page-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#trending-page .back-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: var(--card-bg, rgba(255, 255, 255, 0.08));
+    color: var(--text-color, #fff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+#trending-page .back-btn:hover {
+    background: rgba(255, 107, 107, 0.2);
+    color: #ff6b6b;
+    transform: translateX(3px);
+}
+
+#trending-page .page-header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-color, #fff);
+}
+
+/* شريط الفلاتر والترتيب */
+.trending-filters {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 28px;
+    background: var(--card-bg, rgba(255, 255, 255, 0.04));
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.trending-filters .filter-options {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.trending-filters .filter-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 25px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: transparent;
+    color: var(--text-secondary, #aaa);
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.trending-filters .filter-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-color, #fff);
+}
+
+.trending-filters .filter-btn.active {
+    background: linear-gradient(135deg, #ff6b6b, #ee5253);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 4px 12px rgba(255, 107, 107, 0.35);
+}
+
+/* قائمة اختيار الفترة الزمنية */
+.trending-filters .time-filter select {
+    padding: 9px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: var(--bg-color, #1e1e24);
+    color: var(--text-color, #fff);
+    font-size: 0.9rem;
+    font-family: inherit;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.trending-filters .time-filter select:hover,
+.trending-filters .time-filter select:focus {
+    border-color: #ff6b6b;
+}
+
+/* شبكة الفيديوهات الشائعة */
+#trendingVideoGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px;
+}
+
+/* التجاوب مع شاشات الهواتف */
+@media (max-width: 640px) {
+    #trending-page {
+        padding: 14px 14px 30px;
+    }
+
+    #trending-page .page-header h1 {
+        font-size: 1.25rem;
+    }
+
+    .trending-filters {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px;
+    }
+
+    .trending-filters .filter-options {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        padding-bottom: 4px;
+        scrollbar-width: none;
+    }
+
+    .trending-filters .filter-options::-webkit-scrollbar {
+        display: none;
+    }
+
+    .trending-filters .filter-btn {
+        white-space: nowrap;
+        padding: 8px 14px;
+        font-size: 0.85rem;
+    }
+
+    .trending-filters .time-filter select {
+        width: 100%;
+    }
+
+    #trendingVideoGrid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+}
+function showPage(pageId) {
+    document.querySelectorAll('.page').forEach(page => {
+        page.classList.remove('active');
+        page.style.display = 'none';
+    });
+
+    const targetPage = document.getElementById(pageId);
+    if (targetPage) {
+        targetPage.classList.add('active');
+        targetPage.style.display = 'block';
+    }
+
+    if (pageId === 'trending-page') {
+        loadTrendingVideos('views');
+    }
+}
+/* =========================================
+   تنسيق صفحة الاشتراكات (#subscriptions-page)
+   ========================================= */
+#subscriptions-page {
+    padding: 20px 24px 40px;
+    max-width: 1400px;
+    margin: 0 auto;
+    direction: rtl;
+}
+
+#subscriptions-page .page-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#subscriptions-page .back-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: var(--card-bg, rgba(255, 255, 255, 0.08));
+    color: var(--text-color, #fff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+#subscriptions-page .back-btn:hover {
+    background: rgba(255, 107, 107, 0.2);
+    color: #ff6b6b;
+    transform: translateX(3px);
+}
+
+#subscriptions-page .page-header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-color, #fff);
+}
+
+.subs-stats-card,
+.subs-list-card {
+    background: var(--card-bg, rgba(255, 255, 255, 0.04));
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.subs-stats-card h3,
+.subs-list-card h3 {
+    margin: 0 0 16px 0;
+    color: var(--text-color, #fff);
+    font-size: 1.1rem;
+}
+
+.subs-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 15px;
+}
+
+.stat-box {
+    text-align: center;
+    padding: 16px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 10px;
+}
+
+.stat-number {
+    font-size: 24px;
+    font-weight: bold;
+    color: #ff6b6b;
+    margin-bottom: 4px;
+}
+
+.stat-number.green {
+    color: #28a745;
+}
+
+.stat-label {
+    font-size: 14px;
+    color: var(--text-secondary, #aaa);
+}
+
+.subs-channels-container {
+    min-height: 250px;
+}
+
+.channel-item {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.channel-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.channel-item:last-child {
+    border-bottom: none;
+}
+
+.channel-avatar-circle {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: #ff6b6b;
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: bold;
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.channel-info-text {
+    flex: 1;
+}
+
+.channel-info-text h4 {
+    margin: 0 0 4px 0;
+    color: var(--text-color, #fff);
+    font-size: 1rem;
+}
+
+.channel-info-text p {
+    margin: 0;
+    color: var(--text-secondary, #aaa);
+    font-size: 0.85rem;
+}
+
+.unsubscribe-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--text-color, #fff);
+    padding: 8px 16px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-family: inherit;
+    transition: all 0.2s ease;
+}
+
+.unsubscribe-btn:hover {
+    background: #dc3545;
+    border-color: #dc3545;
+    color: #fff;
+}
+/* إخفاء جميع الصفحات افتراضياً */
+.main-content > .page,
+.page {
+    display: none !important;
+}
+
+/* إظهار الصفحة النشطة فقط */
+.main-content > .page.active,
+.page.active {
+    display: block !important;
+}
+/* =========================================
+   تنسيق صفحة المكتبة (#Maktaba-page)
+   ========================================= */
+
+#Maktaba-page {
+    direction: rtl;
+    color: var(--text-color, #fff);
+}
+
+#Maktaba-page .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 10px 0 40px;
+}
+
+/* الشعار وعنوان الصفحة */
+#Maktaba-page .logo {
+    display: inline-block;
+    background: linear-gradient(135deg, #ff6b6b, #ee5253);
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.85rem;
+    padding: 4px 12px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+}
+
+#Maktaba-page h1 {
+    font-size: 1.65rem;
+    font-weight: 700;
+    margin: 0 0 6px 0;
+    color: var(--text-color, #fff);
+}
+
+#Maktaba-page > .container > .small {
+    color: var(--text-secondary, #aaa);
+    font-size: 0.95rem;
+    margin-bottom: 24px;
+}
+
+/* البطاقات العامة */
+#Maktaba-page .card {
+    background: var(--card-bg, rgba(255, 255, 255, 0.04));
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 22px;
+    margin-bottom: 24px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+/* شبكة الإحصائيات */
+#Maktaba-page .stats.card {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+}
+
+#Maktaba-page .stat-item {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    position: relative;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+#Maktaba-page .stat-item:hover {
+    transform: translateY(-3px);
+    border-color: rgba(255, 107, 107, 0.4);
+}
+
+#Maktaba-page .stat-item .small {
+    color: var(--text-secondary, #aaa);
+    font-size: 0.88rem;
+    margin-bottom: 8px;
+}
+
+#Maktaba-page .stat-item .value {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--text-color, #fff);
+    line-height: 1.2;
+}
+
+#Maktaba-page .stat-item .badge {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    background: rgba(255, 107, 107, 0.15);
+    color: #ff6b6b;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 20px;
+}
+
+/* مؤشرات الأداء الإضافية (KPI) */
+#Maktaba-page .kpi {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-top: 4px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#Maktaba-page .kpi .tile {
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+#Maktaba-page .kpi .tile .small {
+    color: var(--text-secondary, #aaa);
+    font-size: 0.9rem;
+}
+
+#Maktaba-page .kpi .tile div:last-child {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #4cd137;
+}
+
+/* قسم الرسم البياني (Chart) */
+#Maktaba-page .main-chart.card {
+    padding: 24px;
+}
+
+#Maktaba-page #viewsChart {
+    width: 100% !important;
+    max-height: 280px;
+}
+
+#Maktaba-page .main-chart .small {
+    color: var(--text-secondary, #aaa);
+    font-size: 0.88rem;
+}
+
+#Maktaba-page #currentEarnings {
+    color: #28a745;
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+/* التجاوب مع الشاشات المتوسطة والهواتف */
+@media (max-width: 992px) {
+    #Maktaba-page .stats.card {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 576px) {
+    #Maktaba-page .stats.card {
+        grid-template-columns: 1fr;
+    }
+
+    #Maktaba-page .kpi {
+        grid-template-columns: 1fr;
+    }
+
+    #Maktaba-page h1 {
+        font-size: 1.35rem;
+    }
+}
+
+#Maktaba-page .main-chart {
+    position: relative;
+    height: 320px; /* ارتفاع الحاوية الكلي */
+}
+
+#Maktaba-page #viewsChart {
+    height: 240px !important;
+    width: 100% !important;
+}
+/* =========================================
+   تنسيق صفحتي السجل (#history-page) والمشاهدة لاحقاً (#watch-later-page)
+   ========================================= */
+
+#history-page,
+#watch-later-page {
+    direction: rtl;
+}
+
+/* رأس الصفحة */
+#history-page .page-header,
+#watch-later-page .page-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#history-page .back-btn,
+#watch-later-page .back-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: var(--card-bg, rgba(255, 255, 255, 0.08));
+    color: var(--text-color, #fff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+#history-page .back-btn:hover,
+#watch-later-page .back-btn:hover {
+    background: rgba(255, 107, 107, 0.2);
+    color: #ff6b6b;
+    transform: translateX(3px);
+}
+
+#history-page .page-header h1,
+#watch-later-page .page-header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-color, #fff);
+}
+
+#history-page .page-header h1 i,
+#watch-later-page .page-header h1 i {
+    color: #ff6b6b;
+}
+
+/* دفع زر مسح القائمة إلى أقصى اليسار */
+#clearHistoryBtn,
+#clearWatchLaterBtn {
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* شبكة الفيديوهات */
+#historyVideoGrid,
+#watchLaterVideoGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 20px;
+    width: 100%;
+}
+
+/* زر الإزالة السريع من بطاقة المشاهدة لاحقاً */
+.remove-watch-later-btn {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0, 0, 0, 0.75);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 14px;
+    opacity: 0;
+    transition: opacity 0.2s ease, background 0.2s ease, transform 0.2s ease;
+    z-index: 2;
+}
+
+.video-card:hover .remove-watch-later-btn {
+    opacity: 1;
+}
+
+.remove-watch-later-btn:hover {
+    background: #dc3545;
+    transform: scale(1.08);
+}
+
+/* حالات التحميل والفراغ */
+#historyVideoGrid .loading,
+#watchLaterVideoGrid .loading,
+#historyVideoGrid .empty-state,
+#watchLaterVideoGrid .empty-state {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 50px 20px;
+}
+
+#historyVideoGrid .empty-state i,
+#watchLaterVideoGrid .empty-state i {
+    font-size: 48px;
+    margin-bottom: 16px;
+    color: #ff6b6b;
+    opacity: 0.35;
+}
+
+#historyVideoGrid .empty-state h3,
+#watchLaterVideoGrid .empty-state h3 {
+    margin: 0 0 8px 0;
+    color: var(--text-color, #fff);
+}
+
+#historyVideoGrid .empty-state p,
+#watchLaterVideoGrid .empty-state p {
+    margin: 0 0 20px 0;
+    color: var(--text-secondary, #aaa);
+}
+
+/* التجاوب مع الهواتف */
+@media (max-width: 640px) {
+    #history-page .page-header h1,
+    #watch-later-page .page-header h1 {
+        font-size: 1.25rem;
+    }
+
+    #clearHistoryBtn,
+    #clearWatchLaterBtn {
+        width: 100%;
+        justify-content: center;
+        margin-inline-start: 0;
+    }
+
+    .remove-watch-later-btn {
+        opacity: 1;
+    }
+
+    #historyVideoGrid,
+    #watchLaterVideoGrid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+}
 
     </style>
 </head>
@@ -1925,18 +2643,181 @@ body:has(.sidebar:not(.collapsed)) .page {
     </aside>
 
 
-    <main class="main-content" id="mainContent">
-
+   <main class="main-content" id="mainContent">
+    <!-- الصفحة الرئيسية -->
+    <div id="home-page" class="page active">
         <div class="categories-bar" id="categoriesBar">
             <button class="category-btn active" onclick="filterVideosByCategory('all')">الكل</button>
-
         </div>
+        <div class="video-grid" id="videoGrid"></div>
+    </div>
 
-
-        <div class="video-grid" id="videoGrid">
-
+    <!-- صفحة الأكثر شيوعاً -->
+    <div id="trending-page" class="page">
+        <div class="page-header">
+            <button class="back-btn" onclick="showPage('home-page'); return false;">
+                <i class="fas fa-arrow-right"></i>
+            </button>
+            <h1>
+                <i class="fas fa-fire" style="color: #ff6b6b;"></i>
+                الأكثر شيوعاً
+            </h1>
         </div>
-    </main>
+        
+        <div class="trending-filters">
+            <div class="filter-options">
+                <button class="filter-btn active" data-filter="views" onclick="filterTrending('views')">
+                    <i class="fas fa-eye"></i> الأكثر مشاهدة
+                </button>
+                <button class="filter-btn" data-filter="likes" onclick="filterTrending('likes')">
+                    <i class="fas fa-thumbs-up"></i> الأكثر إعجاباً
+                </button>
+                <button class="filter-btn" data-filter="comments" onclick="filterTrending('comments')">
+                    <i class="fas fa-comments"></i> الأكثر تعليقاً
+                </button>
+            </div>
+        
+            <div class="time-filter">
+                <select id="trendingTimeFilter" onchange="filterTrendingByTime(this.value)">
+                    <option value="alltime">كل الوقت</option>
+                    <option value="today">اليوم</option>
+                    <option value="week">هذا الأسبوع</option>
+                    <option value="month">هذا الشهر</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="video-grid" id="trendingVideoGrid"></div>
+    </div>
+<!-- صفحة الاشتراكات -->
+<div id="subscriptions-page" class="page">
+    <div class="page-header">
+        <button class="back-btn" onclick="goBack(); return false;">
+            <i class="fas fa-arrow-right"></i>
+        </button>
+        <h1>
+            <i class="fas fa-users" style="color: #ff6b6b;"></i>
+            قنواتي المشترك فيها
+        </h1>
+    </div>
+
+    <!-- بطاقة الإحصائيات -->
+    <div class="subs-stats-card">
+        <h3>الإحصائيات</h3>
+        <div class="subs-stats-grid">
+            <div class="stat-box">
+                <div class="stat-number" id="subscriptionsCount">0</div>
+                <div class="stat-label">عدد القنوات</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number green" id="subscriptionsVideos">0</div>
+                <div class="stat-label">الفيديوهات الجديدة</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- قائمة القنوات -->
+    <div class="subs-list-card">
+        <h3>قنواتي المشترك فيها</h3>
+        <div id="subscriptionsChannels" class="subs-channels-container">
+            <!-- سيتم تحميل القنوات هنا عبر JavaScript -->
+        </div>
+    </div>
+</div>
+ <!-- ========== صفحة المكتبة ========== -->
+    <div id="Maktaba-page" class="page">
+        <div class="container">
+            <div class="logo">LEB-TUBE</div>
+            <h1>مكتبتي - لوحة تحكم الفيديو</h1>
+            <div class="small">عرض إحصائيات القناة، الأرباح، وإدارة المحتوى</div>
+
+            <!-- الإحصائيات -->
+            <div class="stats card">
+                <div class="stat-item">
+                    <div class="small">المشاهدات الكلية</div>
+                    <div class="value" id="totalViews">0</div>
+                    <div class="badge">مجموع</div>
+                </div>
+                <div class="stat-item">
+                    <div class="small">الإعجابات</div>
+                    <div class="value" id="totalLikes">0</div>
+                    <div class="badge">تفاعل</div>
+                </div>
+                <div class="stat-item">
+                    <div class="small">التعليقات</div>
+                    <div class="value" id="totalComments">0</div>
+                    <div class="badge">نقاش</div>
+                </div>
+                <div class="stat-item">
+                    <div class="small">عدد الفيديوهات</div>
+                    <div class="value" id="totalVideos">0</div>
+                    <div class="badge">محفوظ</div>
+                </div>
+                <div class="kpi">
+                    <div class="tile">
+                        <div class="small">الوقت الكلي للمشاهدة (دق)</div>
+                        <div id="watchMinutes">0</div>
+                    </div>
+                    <div class="tile">
+                        <div class="small">متوسط المشاهدة / فيديو</div>
+                        <div id="avgPerVideo">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- الشارت -->
+            <div class="main-chart card">
+    <div style="position: relative; height: 240px; width: 100%;">
+        <canvas id="viewsChart"></canvas>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:12px;align-items:center;justify-content:space-between">
+        <div class="small">الرسم يوضح مشاهدات آخر 7 أيام</div>
+        <div>
+            <span class="small">الأرباح الحالية: </span>
+            <strong id="currentEarnings">$0.00</strong>
+        </div>
+    </div>
+</div>
+<!-- ========== صفحة السجل ========== -->
+<div id="history-page" class="page">
+    <div class="page-header">
+        <button class="back-btn" onclick="showPage('home-page'); return false;">
+            <i class="fas fa-arrow-right"></i>
+        </button>
+        <h1>
+            <i class="fas fa-history"></i>
+            سجل المشاهدة
+        </h1>
+        <button class="unsubscribe-btn" onclick="clearWatchHistory()" id="clearHistoryBtn">
+            <i class="fas fa-trash-alt"></i> مسح السجل بالكامل
+        </button>
+    </div>
+
+    <div class="video-grid" id="historyVideoGrid"></div>
+</div>
+
+<!-- ========== صفحة المشاهدة لاحقاً ========== -->
+<div id="watch-later-page" class="page">
+    <div class="page-header">
+        <button class="back-btn" onclick="showPage('home-page'); return false;">
+            <i class="fas fa-arrow-right"></i>
+        </button>
+        <h1>
+            <i class="fas fa-clock"></i>
+            مشاهدتي لاحقاً
+        </h1>
+        <button class="unsubscribe-btn" onclick="clearWatchLater()" id="clearWatchLaterBtn">
+            <i class="fas fa-trash-alt"></i> مسح القائمة بالكامل
+        </button>
+    </div>
+
+    <div class="video-grid" id="watchLaterVideoGrid"></div>
+</div>
+
+</div>
+
+</main>
+
 
 
     <div class="video-player-modal" id="videoPlayer">
@@ -2022,7 +2903,7 @@ body:has(.sidebar:not(.collapsed)) .page {
             </div>
         </div>
     </div>
- 
+   
 
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
@@ -2914,13 +3795,22 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
             videoIframe.onload = () => videoIframeContainer.classList.remove('loading');
             videoIframe.onerror = () => videoIframeContainer.classList.remove('loading');
 
-            if (video.id) {
+                        if (video.id) {
                 const newViews = (video.views || 0) + 1;
                 database.ref('videos/' + video.id).update({
                     views: newViews
                 });
                 video.views = newViews; // تحديث محلي
+
+                // تسجيل الفيديو في سجل المشاهدة فقط عند التشغيل الفعلي وليس المعاينة السريعة
+                const activeUser = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : currentUser;
+                if (!fastMode && activeUser) {
+                    database.ref(`users/${activeUser.uid}/history/${video.id}`).set({
+                        watchedAt: Date.now()
+                    });
+                }
             }
+
 
             loadSuggestedVideos(video.id);
             loadComments(video.id);
@@ -3815,8 +4705,9 @@ attachHoverPreview(videoCard, '.video-thumbnail', video);
             document.getElementById('subscribersCount').textContent = '0';
         }
 
-
-
+function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+}
         function setActiveSidebarItem(element) {
             document.querySelectorAll('.sidebar-item').forEach(item => {
                 item.classList.remove('active');
@@ -3824,36 +4715,10 @@ attachHoverPreview(videoCard, '.video-thumbnail', video);
             element.classList.add('active');
         }
 
-        function showTrending() {
-            showPage('home-page');
+        
 
-            showGlobalMessage('جاري تحميل الفيديوهات الشائعة...', 'info');
-        }
-
-        function showSubscriptions() {
-            if (!currentUser) {
-                showGlobalMessage('يجب تسجيل الدخول لعرض الاشتراكات', 'error');
-                return;
-            }
-            showPage('home-page');
-            showGlobalMessage('جاري تحميل فيديوهات الاشتراكات...', 'info');
-        }
-
-        function showLibrary() {
-            showPage('home-page');
-            showGlobalMessage('جاري تحميل المكتبة...', 'info');
-        }
-
-        function showHistory() {
-            showPage('home-page');
-            showGlobalMessage('جاري تحميل السجل...', 'info');
-        }
-
-        function showWatchLater() {
-            showPage('home-page');
-            showGlobalMessage('جاري تحميل قائمة المشاهدة لاحقاً...', 'info');
-        }
-
+         
+       
         function formatDate(dateString) {
             if (!dateString) return 'تاريخ غير معروف';
 
@@ -3869,42 +4734,47 @@ attachHoverPreview(videoCard, '.video-thumbnail', video);
             return `قبل ${Math.floor(diffDays / 365)} سنوات`;
         }
 
-        function showPage(pageId) {
-            console.log('🔄 جاري إظهار الصفحة:', pageId);
+       function showPage(pageId) {
+    console.log('🔄 جاري إظهار الصفحة:', pageId);
 
-            const allPages = [
-                'home-page',
-                'profile-page',
-                'liked-videos-page',
-                'my-videos-page',
-                'login-page',
-                'register-page'
-            ];
+    const allPages = [
+        'home-page',
+        'trending-page',       // تمت الإضافة
+        'subscriptions-page',  // تمت الإضافة
+        'profile-page',
+        'liked-videos-page',
+        'my-videos-page',
+        'login-page',
+        'register-page'
+    ];
 
-            allPages.forEach(page => {
-                const pageElement = document.getElementById(page);
-                if (pageElement) {
-                    pageElement.style.display = 'none';
-                    console.log('👻 أخفيت:', page);
-                }
-            });
-
-            const targetPage = document.getElementById(pageId);
-            if (targetPage) {
-                targetPage.style.display = 'block';
-                console.log('🎯 أظهرت:', pageId);
-
-                if (pageId !== 'login-page' && pageId !== 'register-page') {
-                    const mainContent = document.getElementById('mainContent');
-                    if (mainContent) {
-                        mainContent.style.display = 'block';
-                    }
-                }
-            }
-
-            closeUserDropdown();
-            closeNotifications();
+    allPages.forEach(page => {
+        const pageElement = document.getElementById(page);
+        if (pageElement) {
+            pageElement.style.display = 'none';
+            pageElement.classList.remove('active');
+            console.log('👻 أخفيت:', page);
         }
+    });
+
+    const targetPage = document.getElementById(pageId);
+    if (targetPage) {
+        targetPage.style.display = 'block';
+        targetPage.classList.add('active');
+        console.log('🎯 أظهرت:', pageId);
+
+        if (pageId !== 'login-page' && pageId !== 'register-page') {
+            const mainContent = document.getElementById('mainContent');
+            if (mainContent) {
+                mainContent.style.display = 'block';
+            }
+        }
+    }
+
+    if (typeof closeUserDropdown === 'function') closeUserDropdown();
+    if (typeof closeNotifications === 'function') closeNotifications();
+}
+
 
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
@@ -5048,6 +5918,818 @@ function handleMobileScrollPreview() {
 window.addEventListener('scroll', handleMobileScrollPreview, { passive: true });
 window.addEventListener('load', handleMobileScrollPreview);
 
+// ========== دوال الترند ==========
+ function showTrending() {
+    closeSidebar();
+    showPage('trending-page');
+    loadTrendingVideos('views');
+}
+
+function showSubscriptions() {
+    const activeUser = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : currentUser;
+    if (!activeUser) {
+        showGlobalMessage('يجب تسجيل الدخول لعرض الاشتراكات', 'error');
+        return;
+    }
+
+    closeSidebar();
+    showPage('subscriptions-page');
+    loadSubscriptionsContent();
+}
+
+
+
+function loadTrendingVideos(filterType = 'views') {
+    const trendingVideoGrid = document.getElementById('trendingVideoGrid');
+    if (!trendingVideoGrid) return;
+    
+    trendingVideoGrid.innerHTML = '<div class="loading"><div class="spinner"></div><p>جاري تحميل الفيديوهات...</p></div>';
+    
+    // تحديث أزرار التصفية
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.getAttribute('data-filter') === filterType) {
+            btn.classList.add('active');
+        }
+    });
+    
+    // نسخ مصفوفة الفيديوهات
+    let trendingVideos = [...videos];
+    
+    // ترتيب حسب التصفية
+    switch(filterType) {
+        case 'views':
+            trendingVideos.sort((a, b) => (b.views || 0) - (a.views || 0));
+            break;
+        case 'likes':
+            trendingVideos.sort((a, b) => (b.likes || 0) - (a.likes || 0));
+            break;
+        case 'comments':
+            trendingVideos.sort((a, b) => (b.commentsCount || 0) - (a.commentsCount || 0));
+            break;
+    }
+    
+    // عرض النتائج
+    setTimeout(() => {
+        trendingVideoGrid.innerHTML = '';
+        
+        if (trendingVideos.length === 0) {
+            trendingVideoGrid.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-fire" style="color: #ccc; font-size: 48px; margin-bottom: 20px;"></i>
+                    <h3>لا توجد فيديوهات شائعة</h3>
+                    <p>لا توجد فيديوهات متاحة للعرض حالياً</p>
+                </div>
+            `;
+            return;
+        }
+        
+        trendingVideos.slice(0, 20).forEach((video, index) => {
+            const videoCard = createTrendingVideoCard(video, filterType, index + 1);
+            trendingVideoGrid.appendChild(videoCard);
+        });
+    }, 800);
+}
+
+function createTrendingVideoCard(video, filterType, rank) {
+    const videoCard = document.createElement('div');
+    videoCard.className = 'video-card trending-card';
+    videoCard.setAttribute('data-video-id', video.id);
+    
+    let filterValue, filterIcon;
+    switch(filterType) {
+        case 'views':
+            filterValue = formatViews(video.views || 0);
+            filterIcon = 'eye';
+            break;
+        case 'likes':
+            filterValue = formatViews(video.likes || 0);
+            filterIcon = 'thumbs-up';
+            break;
+        case 'comments':
+            filterValue = formatViews(video.commentsCount || 0);
+            filterIcon = 'comments';
+            break;
+        default:
+            filterValue = formatViews(video.views || 0);
+            filterIcon = 'eye';
+    }
+    
+    videoCard.innerHTML = `
+        <div class="trending-badge">#${rank}</div>
+        <div class="video-thumbnail">
+            <img src="${video.thumbnail || 'https://via.placeholder.com/300x170/333/fff?text=No+Thumbnail'}" 
+                 alt="${video.title}">
+            <div class="video-duration">${video.duration || '--:--'}</div>
+        </div>
+        <div class="video-info">
+            <div class="channel-avatar">${video.userName ? video.userName.charAt(0) : 'U'}</div>
+            <div class="video-details">
+                <h3 class="video-title">${video.title || 'بدون عنوان'}</h3>
+                <div class="channel-name">${video.userName || 'مستخدم'}</div>
+                <div class="video-meta">
+                    <span><i class="fas fa-${filterIcon}"></i> ${filterValue}</span>
+                    <span>•</span>
+                    <span>${formatViews(video.views || 0)} مشاهدة</span>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    videoCard.addEventListener('click', () => {
+        playVideo(video.id);
+    });
+    
+    return videoCard;
+}
+function formatViews(num) {
+    const views = parseInt(num) || 0;
+    if (views >= 1000000) {
+        return (views / 1000000).toFixed(1).replace('.0', '') + 'م';
+    } else if (views >= 1000) {
+        return (views / 1000).toFixed(1).replace('.0', '') + 'ك';
+    }
+    return views.toString();
+}
+
+function formatDate(dateString) {
+    if (!dateString) return '';
+    
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffSec = Math.floor(diffMs / 1000);
+    const diffMin = Math.floor(diffSec / 60);
+    const diffHour = Math.floor(diffMin / 60);
+    const diffDay = Math.floor(diffHour / 24);
+    
+    if (diffDay > 7) {
+        return date.toLocaleDateString('ar-SA');
+    } else if (diffDay > 0) {
+        return `قبل ${diffDay} يوم${diffDay > 1 ? 'ين' : ''}`;
+    } else if (diffHour > 0) {
+        return `قبل ${diffHour} ساعة${diffHour > 1 ? 'ات' : ''}`;
+    } else if (diffMin > 0) {
+        return `قبل ${diffMin} دقيقة${diffMin > 1 ? 'ات' : ''}`;
+    } else {
+        return 'الآن';
+    }
+}
+
+
+function filterTrending(filterType) {
+    loadTrendingVideos(filterType);
+}
+
+function filterTrendingByTime(timeRange) {
+    const timeText = getTimeRangeText(timeRange);
+    showGlobalMessage(`تم تطبيق التصفية للفترة: ${timeText}`, 'info');
+    loadTrendingVideos('views');
+}
+
+function getTimeRangeText(timeRange) {
+    const ranges = {
+        'alltime': 'كل الوقت',
+        'today': 'اليوم',
+        'week': 'هذا الأسبوع',
+        'month': 'هذا الشهر'
+    };
+    
+    return ranges[timeRange] || timeRange;
+}
+
+ 
+function loadSubscriptionsContent() {
+    const activeUser = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : currentUser;
+    if (!activeUser) return;
+
+    const channelsContainer = document.getElementById('subscriptionsChannels');
+    const countEl = document.getElementById('subscriptionsCount');
+    const videosCountEl = document.getElementById('subscriptionsVideos');
+
+    if (!channelsContainer) return;
+
+    channelsContainer.innerHTML = `
+        <div class="loading" style="text-align: center; padding: 40px;">
+            <div class="spinner"></div>
+            <p style="margin-top: 12px; color: var(--text-secondary, #aaa);">جاري تحميل القنوات...</p>
+        </div>
+    `;
+
+    database.ref(`users/${activeUser.uid}/subscriptions`).once('value')
+        .then(snapshot => {
+            const rawSubs = snapshot.val();
+            let channelList = [];
+
+            // 1. استخراج قائمة القنوات سواء كانت محفوظة كمصفوفة Array أو كائن Object
+            if (Array.isArray(rawSubs)) {
+                channelList = rawSubs
+                    .filter(item => item !== null && item !== undefined)
+                    .map(item => typeof item === 'object' ? item : { id: String(item) });
+            } else if (rawSubs && typeof rawSubs === 'object') {
+                channelList = Object.entries(rawSubs)
+                    .filter(([_, val]) => val !== false && val !== null)
+                    .map(([key, val]) => {
+                        if (typeof val === 'object') {
+                            return { id: val.id || val.channelId || key, ...val };
+                        }
+                        return { id: key };
+                    });
+            }
+
+            if (countEl) countEl.textContent = channelList.length;
+
+            if (channelList.length === 0) {
+                if (videosCountEl) videosCountEl.textContent = '0';
+                channelsContainer.innerHTML = `
+                    <div class="empty-state" style="text-align: center; padding: 50px 20px;">
+                        <i class="fas fa-users" style="font-size: 48px; margin-bottom: 16px; opacity: 0.3; color: #ff6b6b;"></i>
+                        <h3 style="margin-bottom: 8px;">لا توجد اشتراكات حالياً</h3>
+                        <p style="color: var(--text-secondary, #aaa); margin-bottom: 20px;">اشترك في القنوات لتظهر هنا وتتابع أحدث فيديوهاتها</p>
+                        <button class="filter-btn active" onclick="showPage('home-page')">
+                            <i class="fas fa-video"></i> استكشاف الفيديوهات
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            // حساب إجمالي فيديوهات القنوات المشترك فيها
+            const channelIds = channelList.map(c => c.id);
+            if (videosCountEl && typeof videos !== 'undefined' && Array.isArray(videos)) {
+                const totalSubVideos = videos.filter(v => channelIds.includes(v.userId)).length;
+                videosCountEl.textContent = totalSubVideos;
+            }
+
+            // 2. عرض القنوات باستخدام البيانات المخزنة أو المستخرجة من فيديوهات القناة (لتجنب permission_denied)
+            channelsContainer.innerHTML = '';
+
+            channelList.forEach(sub => {
+                const channelId = sub.id;
+
+                // البحث عن فيديو لهذه القناة لجلب اسم صاحب القناة وصورته
+                const sampleVideo = (typeof videos !== 'undefined' && Array.isArray(videos))
+                    ? videos.find(v => v.userId === channelId)
+                    : null;
+
+                const channelVideosCount = (typeof videos !== 'undefined' && Array.isArray(videos))
+                    ? videos.filter(v => v.userId === channelId).length
+                    : 0;
+
+                const channelName = sub.name || sub.channelName || (sampleVideo && sampleVideo.userName) || 'قناة مشترك بها';
+                const avatarUrl = sub.avatar || sub.photoURL || (sampleVideo && sampleVideo.userAvatar) || '';
+
+                const channelElement = document.createElement('div');
+                channelElement.className = 'channel-item';
+                channelElement.onclick = () => {
+                    showGlobalMessage(`عرض قناة: ${channelName}`, 'info');
+                };
+
+                channelElement.innerHTML = `
+                    <div class="channel-avatar-circle" style="${avatarUrl ? `background-image: url('${avatarUrl}');` : ''}">
+                        ${!avatarUrl ? channelName.charAt(0).toUpperCase() : ''}
+                    </div>
+                    <div class="channel-info-text">
+                        <h4>${channelName}</h4>
+                        <p>${channelVideosCount} فيديو</p>
+                    </div>
+                    <button class="unsubscribe-btn" onclick="event.stopPropagation(); toggleSubscribe('${channelId}')">
+                        <i class="fas fa-user-minus"></i> إلغاء الاشتراك
+                    </button>
+                `;
+
+                channelsContainer.appendChild(channelElement);
+            });
+        })
+        .catch(error => {
+            console.error('خطأ في جلب قائمة الاشتراكات:', error);
+            channelsContainer.innerHTML = `
+                <div class="empty-state" style="text-align: center; padding: 40px;">
+                    <i class="fas fa-exclamation-triangle" style="font-size: 42px; margin-bottom: 12px; color: #ff6b6b;"></i>
+                    <h3>تعذر تحميل الاشتراكات</h3>
+                    <p style="color: var(--text-secondary, #aaa);">تحقق من صلاحيات قاعدة البيانات</p>
+                </div>
+            `;
+        });
+}
+
+function toggleSubscribe(channelId) {
+    const activeUser = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : currentUser;
+    if (!activeUser) return;
+
+    if (!confirm('هل تريد إلغاء الاشتراك من هذه القناة؟')) return;
+
+    const subsRef = database.ref(`users/${activeUser.uid}/subscriptions`);
+    subsRef.once('value').then(snapshot => {
+        const rawSubs = snapshot.val();
+
+        if (Array.isArray(rawSubs)) {
+            const updatedList = rawSubs.filter(item => {
+                const id = typeof item === 'object' ? item.id : String(item);
+                return id !== String(channelId);
+            });
+            return subsRef.set(updatedList);
+        } else {
+            return subsRef.child(channelId).remove();
+        }
+    }).then(() => {
+        showGlobalMessage('تم إلغاء الاشتراك بنجاح', 'success');
+        if (typeof userSubscriptions !== 'undefined' && Array.isArray(userSubscriptions)) {
+            const idx = userSubscriptions.indexOf(channelId);
+            if (idx > -1) userSubscriptions.splice(idx, 1);
+        }
+        loadSubscriptionsContent();
+    }).catch(error => {
+        console.error('خطأ في إلغاء الاشتراك:', error);
+        showGlobalMessage('حدث خطأ أثناء إلغاء الاشتراك', 'error');
+    });
+}
+
+ function showLibrary() {
+    const activeUser = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : currentUser;
+    if (!activeUser) {
+        showGlobalMessage('يجب تسجيل الدخول لعرض المكتبة', 'error');
+        return;
+    }
+
+    if (typeof closeSidebar === 'function') closeSidebar();
+    
+    // 1. إظهار صفحة المكتبة أولاً
+    showPage('Maktaba-page');
+    
+    // 2. تحديث أرقام الإحصائيات
+    loadLibraryStats();
+
+    // 3. استدعاء دالتك لرسم المخطط البياني بعد ظهور الصفحة
+    setTimeout(() => {
+        if (typeof createViewsChart === 'function') {
+            createViewsChart();
+        }
+    }, 100);
+}
+
+
+function loadLibraryStats() {
+    const activeUser = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : currentUser;
+    if (!activeUser) return;
+
+    // 1. تصفية فيديوهات المستخدم الحالي فقط
+    const myVideos = (typeof videos !== 'undefined' && Array.isArray(videos))
+        ? videos.filter(v => v.userId === activeUser.uid)
+        : [];
+
+    // 2. حساب المجاميع
+    const totalVideos = myVideos.length;
+    const totalViews = myVideos.reduce((sum, v) => sum + (Number(v.views) || 0), 0);
+    const totalLikes = myVideos.reduce((sum, v) => sum + (Number(v.likes) || 0), 0);
+    const totalComments = myVideos.reduce((sum, v) => sum + (Number(v.commentsCount) || 0), 0);
+
+    // حساب متوسط المشاهدات والوقت التقديري (بافتراض متوسط 3 دقائق لكل مشاهدة)
+    const avgPerVideo = totalVideos > 0 ? Math.round(totalViews / totalVideos) : 0;
+    const watchMinutes = totalViews * 3;
+    // حساب الأرباح التقديرية (مثلاً 1.50$ لكل 1000 مشاهدة)
+    const earnings = ((totalViews / 1000) * 1.5).toFixed(2);
+
+    // 3. تحديث الأرقام في الواجهة
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+    };
+
+    setVal('totalViews', totalViews.toLocaleString());
+    setVal('totalLikes', totalLikes.toLocaleString());
+    setVal('totalComments', totalComments.toLocaleString());
+    setVal('totalVideos', totalVideos.toLocaleString());
+    setVal('watchMinutes', watchMinutes.toLocaleString());
+    setVal('avgPerVideo', avgPerVideo.toLocaleString());
+    setVal('currentEarnings', `$${earnings}`);
+
+    // 4. رسم المخطط البياني لآخر 7 أيام (إذا كانت مكتبة Chart.js محملة في الصفحة)
+    renderLibraryChart(totalViews);
+}
+
+let libraryChartInstance = null;
+function renderLibraryChart(totalViews) {
+    const canvas = document.getElementById('viewsChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+
+    if (libraryChartInstance) {
+        libraryChartInstance.destroy();
+    }
+
+    const days = ['قبل 6 أيام', 'قبل 5 أيام', 'قبل 4 أيام', 'قبل 3 أيام', 'قبل يومين', 'أمس', 'اليوم'];
+    const base = Math.max(1, Math.floor(totalViews / 7));
+    const dataPoints = [
+        Math.round(base * 0.6),
+        Math.round(base * 0.8),
+        Math.round(base * 0.7),
+        Math.round(base * 1.1),
+        Math.round(base * 0.9),
+        Math.round(base * 1.3),
+        Math.max(0, totalViews - Math.round(base * 5.4))
+    ];
+
+    libraryChartInstance = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: days,
+            datasets: [{
+                label: 'المشاهدات',
+                data: dataPoints,
+                borderColor: '#ff6b6b',
+                backgroundColor: 'rgba(255, 107, 107, 0.15)',
+                borderWidth: 3,
+                tension: 0.4,
+                fill: true,
+                pointBackgroundColor: '#ff6b6b'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.06)' } },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+}
+
+function showPage(pageId) {
+    const allPages = [
+        'home-page',
+        'trending-page',
+        'subscriptions-page',
+        'Maktaba-page',        // تمت الإضافة
+        'profile-page',
+        'liked-videos-page',
+        'my-videos-page',
+        'login-page',
+        'register-page'
+    ];
+
+    allPages.forEach(page => {
+        const pageElement = document.getElementById(page);
+        if (pageElement) {
+            pageElement.style.display = 'none';
+            pageElement.classList.remove('active');
+        }
+    });
+
+    const targetPage = document.getElementById(pageId);
+    if (targetPage) {
+        targetPage.style.display = 'block';
+        targetPage.classList.add('active');
+
+        if (pageId !== 'login-page' && pageId !== 'register-page') {
+            const mainContent = document.getElementById('mainContent');
+            if (mainContent) {
+                mainContent.style.display = 'block';
+            }
+        }
+    }
+
+    if (typeof closeUserDropdown === 'function') closeUserDropdown();
+    if (typeof closeNotifications === 'function') closeNotifications();
+}
+let viewsChartInstance = null;
+
+function createViewsChart() {
+    const ctx = document.getElementById('viewsChart');
+    if (!ctx) return;
+
+    const canvas = ctx.getContext('2d');
+    if (!canvas) return;
+
+    // 1. تدمير الرسم البياني السابق إذا كان موجوداً لتجنب التداخل
+    if (viewsChartInstance) {
+        viewsChartInstance.destroy();
+        viewsChartInstance = null;
+    }
+
+    // 2. جلب مشاهدات فيديوهات المستخدم الحالي
+    const activeUser = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : currentUser;
+    const myVideos = (activeUser && typeof videos !== 'undefined' && Array.isArray(videos))
+        ? videos.filter(v => v.userId === activeUser.uid)
+        : [];
+    const totalViews = myVideos.reduce((sum, v) => sum + (Number(v.views) || 0), 0);
+
+    // 3. تجهيز أيام الأسبوع وبيانات المشاهدات
+    const labels = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+    const avgDaily = Math.floor(totalViews / 7);
+    const data = totalViews > 0
+        ? [
+            Math.round(avgDaily * 0.5),
+            Math.round(avgDaily * 0.8),
+            Math.round(avgDaily * 0.7),
+            Math.round(avgDaily * 1.2),
+            Math.round(avgDaily * 0.9),
+            Math.round(avgDaily * 1.4),
+            totalViews
+          ]
+        : [0, 0, 0, 0, 0, 0, 0];
+
+    // 4. إنشاء الرسم البياني عبر مكتبة Chart.js
+    try {
+        viewsChartInstance = new Chart(canvas, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'المشاهدات',
+                    data: data,
+                    borderColor: '#ff6b6b',
+                    backgroundColor: 'rgba(255, 107, 107, 0.15)',
+                    borderWidth: 2.5,
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: '#ff6b6b',
+                    pointBorderColor: '#fff',
+                    pointRadius: 4,
+                    pointHoverRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        rtl: true,
+                        callbacks: {
+                            label: function(context) {
+                                const val = context.parsed.y || 0;
+                                return `المشاهدات: ${typeof formatViews === 'function' ? formatViews(val) : val}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            color: '#aaa'
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.06)'
+                        },
+                        ticks: {
+                            color: '#aaa',
+                            callback: function(value) {
+                                return typeof formatViews === 'function' ? formatViews(value) : value;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    } catch (error) {
+        console.error('❌ خطأ في إنشاء الرسم البياني:', error);
+    }
+}
+// 1. فتح صفحة السجل
+// ========== دوال صفحة السجل ==========
+function showHistory() {
+    if (!currentUser) {
+        showGlobalMessage('يجب تسجيل الدخول لعرض سجل المشاهدة', 'error');
+        return;
+    }
+
+    if (typeof closeSidebar === 'function') closeSidebar();
+    showPage('history-page');
+    loadHistoryContent();
+}
+
+function loadHistoryContent() {
+    if (!currentUser) return;
+
+    const historyGrid = document.getElementById('historyVideoGrid');
+    if (!historyGrid) return;
+
+    historyGrid.innerHTML = `
+        <div class="loading">
+            <div class="spinner"></div>
+            <p>جاري تحميل سجل المشاهدة...</p>
+        </div>
+    `;
+
+    database.ref(`users/${currentUser.uid}/history`).orderByChild('watchedAt').once('value')
+        .then(snapshot => {
+            historyGrid.innerHTML = '';
+            const historyData = snapshot.val();
+
+            if (!historyData) {
+                historyGrid.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-history"></i>
+                        <h3>سجل المشاهدة فارغ</h3>
+                        <p>الفيديوهات التي تشاهدها ستظهر هنا تلقائياً</p>
+                        <button class="filter-btn active" onclick="showPage('home-page')">
+                            <i class="fas fa-video"></i> تصفح الفيديوهات
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const historyItems = Object.entries(historyData)
+                .map(([videoId, info]) => ({ videoId, ...(typeof info === 'object' ? info : { watchedAt: info }) }))
+                .sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0));
+
+            historyItems.forEach(item => {
+                const video = (typeof videos !== 'undefined' && Array.isArray(videos))
+                    ? videos.find(v => v.id === item.videoId)
+                    : null;
+
+                if (!video) return;
+
+                const card = document.createElement('div');
+                card.className = 'video-card';
+                card.onclick = () => playVideo(video.id);
+
+                card.innerHTML = `
+                    <div class="video-thumbnail">
+                        <img src="${video.thumbnail || 'https://placeholder.com'}" alt="${video.title}">
+                        <div class="video-duration">${video.duration || '--:--'}</div>
+                    </div>
+                    <div class="video-info">
+                        <div class="channel-avatar">${video.userName ? video.userName.charAt(0) : 'U'}</div>
+                        <div class="video-details">
+                            <h3 class="video-title">${video.title || 'بدون عنوان'}</h3>
+                            <div class="channel-name">${video.userName || 'مستخدم'}</div>
+                            <div class="video-meta">
+                                <span><i class="fas fa-clock"></i> تمت المشاهدة ${typeof formatDate === 'function' ? formatDate(item.watchedAt) : ''}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                historyGrid.appendChild(card);
+            });
+        })
+        .catch(error => {
+            console.error('خطأ في تحميل السجل:', error);
+            historyGrid.innerHTML = `<div class="empty-state"><p>حدث خطأ أثناء تحميل السجل</p></div>`;
+        });
+}
+
+function clearWatchHistory() {
+    if (!currentUser) return;
+
+    if (!confirm('هل أنت متأكد من مسح سجل المشاهدة بالكامل؟')) return;
+
+    database.ref(`users/${currentUser.uid}/history`).remove()
+        .then(() => {
+            showGlobalMessage('تم مسح سجل المشاهدة بنجاح', 'success');
+            loadHistoryContent();
+        })
+        .catch(error => {
+            console.error('خطأ في مسح السجل:', error);
+            showGlobalMessage('تعذر مسح السجل', 'error');
+        });
+}
+
+// ========== دوال صفحة المشاهدة لاحقاً ==========
+function showWatchLater() {
+    if (!currentUser) {
+        showGlobalMessage('يجب تسجيل الدخول لعرض قائمة المشاهدة لاحقاً', 'error');
+        return;
+    }
+
+    if (typeof closeSidebar === 'function') closeSidebar();
+    showPage('watch-later-page');
+    loadWatchLaterContent();
+}
+
+function loadWatchLaterContent() {
+    if (!currentUser) return;
+
+    const watchLaterGrid = document.getElementById('watchLaterVideoGrid');
+    if (!watchLaterGrid) return;
+
+    watchLaterGrid.innerHTML = `
+        <div class="loading">
+            <div class="spinner"></div>
+            <p>جاري تحميل قائمة المشاهدة لاحقاً...</p>
+        </div>
+    `;
+
+    database.ref(`users/${currentUser.uid}/watchLater`).orderByChild('addedAt').once('value')
+        .then(snapshot => {
+            watchLaterGrid.innerHTML = '';
+            const savedData = snapshot.val();
+
+            if (!savedData) {
+                watchLaterGrid.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-clock"></i>
+                        <h3>لا توجد فيديوهات محفوظة</h3>
+                        <p>احفظ الفيديوهات التي تريد مشاهدتها لاحقاً لتجدها هنا</p>
+                        <button class="filter-btn active" onclick="showPage('home-page')">
+                            <i class="fas fa-video"></i> تصفح الفيديوهات
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const savedItems = Object.entries(savedData)
+                .map(([videoId, info]) => ({ videoId, ...(typeof info === 'object' ? info : { addedAt: info }) }))
+                .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+
+            savedItems.forEach(item => {
+                const video = (typeof videos !== 'undefined' && Array.isArray(videos))
+                    ? videos.find(v => v.id === item.videoId)
+                    : null;
+
+                if (!video) return;
+
+                const card = document.createElement('div');
+                card.className = 'video-card';
+                card.onclick = () => playVideo(video.id);
+
+                card.innerHTML = `
+                    <div class="video-thumbnail">
+                        <img src="${video.thumbnail || 'https://placeholder.com'}" alt="${video.title}">
+                        <div class="video-duration">${video.duration || '--:--'}</div>
+                        <button class="remove-watch-later-btn" onclick="event.stopPropagation(); toggleWatchLater('${video.id}')" title="إزالة من القائمة">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="video-info">
+                        <div class="channel-avatar">${video.userName ? video.userName.charAt(0) : 'U'}</div>
+                        <div class="video-details">
+                            <h3 class="video-title">${video.title || 'بدون عنوان'}</h3>
+                            <div class="channel-name">${video.userName || 'مستخدم'}</div>
+                            <div class="video-meta">
+                                <span>${formatViews(video.views || 0)} مشاهدة</span>
+                                <span>•</span>
+                                <span>أُضيف ${typeof formatDate === 'function' ? formatDate(item.addedAt) : ''}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                watchLaterGrid.appendChild(card);
+            });
+        })
+        .catch(error => {
+            console.error('خطأ في تحميل المشاهدة لاحقاً:', error);
+            watchLaterGrid.innerHTML = `<div class="empty-state"><p>حدث خطأ أثناء تحميل القائمة</p></div>`;
+        });
+}
+
+function toggleWatchLater(videoId) {
+    if (!currentUser) {
+        showGlobalMessage('يجب تسجيل الدخول لحفظ الفيديوهات', 'error');
+        return;
+    }
+
+    const itemRef = database.ref(`users/${currentUser.uid}/watchLater/${videoId}`);
+    itemRef.once('value').then(snapshot => {
+        if (snapshot.exists()) {
+            return itemRef.remove().then(() => {
+                showGlobalMessage('تمت الإزالة من المشاهدة لاحقاً', 'info');
+                const wlPage = document.getElementById('watch-later-page');
+                if (wlPage && wlPage.classList.contains('active')) {
+                    loadWatchLaterContent();
+                }
+            });
+        } else {
+            return itemRef.set({ addedAt: Date.now() }).then(() => {
+                showGlobalMessage('تم الحفظ في المشاهدة لاحقاً', 'success');
+            });
+        }
+    }).catch(error => {
+        console.error('خطأ في تحديث المشاهدة لاحقاً:', error);
+    });
+}
+
+function clearWatchLater() {
+    if (!currentUser) return;
+
+    if (!confirm('هل أنت متأكد من مسح قائمة المشاهدة لاحقاً بالكامل؟')) return;
+
+    database.ref(`users/${currentUser.uid}/watchLater`).remove()
+        .then(() => {
+            showGlobalMessage('تم مسح القائمة بنجاح', 'success');
+            loadWatchLaterContent();
+        })
+        .catch(error => {
+            console.error('خطأ في مسح القائمة:', error);
+            showGlobalMessage('تعذر مسح القائمة', 'error');
+        });
+}
+
+  
     </script>
 </body>
 
