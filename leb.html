@@ -1481,6 +1481,33 @@ body:has(.sidebar:not(.collapsed)) .page {
 .video-actions-menu {
     z-index: 3; /* إبقاء مدة الفيديو وزر الحذف فوق المعاينة */
 }
+.video-thumbnail,
+.suggested-thumbnail {
+    position: relative !important;
+    overflow: hidden !important;
+}
+
+.hover-preview-frame {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    border: none !important;
+    z-index: 5 !important;
+    pointer-events: none !important; /* يمرر النقرة للبطاقة لتعمل playVideo */
+    background: #000;
+}
+
+.video-card:hover .video-play-overlay {
+    display: none !important;
+}
+
+.video-duration,
+.suggested-duration,
+.video-actions-menu {
+    z-index: 6 !important;
+}
 
     </style>
 </head>
@@ -2039,6 +2066,44 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
         }
 
+function getPreviewEmbedHtml(video) {
+    if (video.platform === 'youtube' || video.videoId || (video.url && (video.url.includes('youtu.be') || video.url.includes('youtube.com')))) {
+        const ytId = video.videoId || (video.url.includes('v=') ? video.url.split('v=')[1].split('&')[0] : video.url.split('/').pop().split('?')[0]);
+        return `
+            <iframe class="hover-preview-frame"
+                src="https://youtube-nocookie.com{ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${ytId}"
+                frameborder="0"
+                allow="autoplay; encrypted-media">
+            </iframe>
+        `;
+    }
+    if (video.url) {
+        return `<video class="hover-preview-frame" src="${video.url}" muted loop playsinline autoplay></video>`;
+    }
+    return '';
+}
+
+function attachHoverPreview(cardElement, thumbnailSelector, video) {
+    const thumbContainer = cardElement.querySelector(thumbnailSelector);
+    if (!thumbContainer) return;
+
+    let hoverTimeout;
+    cardElement.addEventListener('mouseenter', () => {
+        hoverTimeout = setTimeout(() => {
+            if (!thumbContainer.querySelector('.hover-preview-frame')) {
+                thumbContainer.insertAdjacentHTML('beforeend', getPreviewEmbedHtml(video));
+            }
+        }, 300);
+    });
+
+    cardElement.addEventListener('mouseleave', () => {
+        clearTimeout(hoverTimeout);
+        const frame = thumbContainer.querySelector('.hover-preview-frame');
+        if (frame) frame.remove();
+    });
+}
+
+
        function loadSuggestedVideos(currentVideoId) {
     const suggestedVideosContainer = document.getElementById('suggestedVideos');
     if (!suggestedVideosContainer) return;
@@ -2068,12 +2133,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
                          alt="${video.title}"
                          onerror="this.src='https://placehold.co'">
                     ${videoSrc ? `
-                    <video class="hover-preview-video" 
-                           src="${videoSrc}" 
-                           muted 
-                           loop 
-                           playsinline 
-                           preload="none"></video>
+                     
                     ` : ''}
                     <div class="suggested-duration">${video.duration || '--:--'}</div>
                 </div>
@@ -2090,29 +2150,17 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
         `;
     });
 
-    suggestedVideosContainer.innerHTML = html;
+       suggestedVideosContainer.innerHTML = html;
 
-    // تفعيل المعاينة للفيديوهات المقترحة
-    suggestedVideosContainer.querySelectorAll('.suggested-video').forEach(card => {
-        const previewVideo = card.querySelector('.hover-preview-video');
-        if (!previewVideo) return;
-
-        let hoverTimeout;
-        card.addEventListener('mouseenter', () => {
-            hoverTimeout = setTimeout(() => {
-                previewVideo.style.opacity = '1';
-                previewVideo.play().catch(() => {});
-            }, 250);
-        });
-
-        card.addEventListener('mouseleave', () => {
-            clearTimeout(hoverTimeout);
-            previewVideo.pause();
-            previewVideo.currentTime = 0;
-            previewVideo.style.opacity = '0';
-        });
+    const suggestedCards = suggestedVideosContainer.querySelectorAll('.suggested-video');
+    suggested.forEach((video, index) => {
+        if (suggestedCards[index]) {
+            attachHoverPreview(suggestedCards[index], '.suggested-thumbnail', video);
+        }
     });
 }
+
+
 
 
         function showGlobalMessage(message, type = 'info') {
@@ -2978,6 +3026,8 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
         playVideo(video.id);
     });
 
+    return videoCard;
+attachHoverPreview(videoCard, '.video-thumbnail', video);
     return videoCard;
 }
 
