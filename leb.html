@@ -2978,10 +2978,7 @@ function showPage(pageId) {
             document.getElementById('youtubeSourceSection').style.display = source === 'youtube' ? 'block' : 'none';
             document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
         }
- const ALLOWED_ORIGINS = new Set([
-    'https://boomstream.com',
-    'https://www.boomstream.com',
-]);
+
 
 window.addEventListener('message', function (event) {
     if (!ALLOWED_ORIGINS.has(event.origin)) return;
@@ -4474,35 +4471,7 @@ attachHoverPreview(videoCard, '.video-thumbnail', video);
             document.getElementById('videoTitle').value = '';
             document.getElementById('videoDescription').value = '';
         }
- function uploadToBoomstreamTUS(file, title, onProgress) {
-    return new Promise((resolve, reject) => {
-        const upload = new tus.Upload(file, {
-            endpoint: 'https://tus.boomstream.com/tus?code=gkeTof3U',
-            retryDelays: [0, 3000, 5000, 10000],
-            metadata: {
-                filename: file.name,
-                filetype: file.type,
-                title: title
-            },
-            onError: function (error) {
-                console.error('❌ خطأ TUS:', error);
-                reject(new Error('فشل رفع الفيديو إلى Boomstream: ' + error.message));
-            },
-            onProgress: function (bytesUploaded, bytesTotal) {
-                const percentage = ((bytesUploaded / bytesTotal) * 100).toFixed(1);
-                if (onProgress) onProgress(percentage);
-            },
-            onSuccess: function () {
-                console.log('✅ اكتمل الرفع إلى Boomstream:', upload.url);
-                // استخراج معرّف الملف من رابط TUS الناتج
-                const uploadId = upload.url.split('/').pop();
-                resolve({ uploadUrl: upload.url, uploadId });
-            }
-        });
-
-        upload.start();
-    });
-}
+  
 
 async function addVideo() {
     if (!currentUser) {
@@ -6786,9 +6755,22 @@ function clearWatchLater() {
             showGlobalMessage('تعذر مسح القائمة', 'error');
         });
 }
-function uploadToBoomstreamTUS(file, title, onProgress) {
+function ensureTusLoaded() {
+    if (window.tus) return Promise.resolve();
     return new Promise((resolve, reject) => {
-        const upload = new tus.Upload(file, {
+        const script = document.createElement('script');
+        script.src = 'https://jsdelivr.net';
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error('تعذر تحميل مكتبة TUS، تحقق من الاتصال بالإنترنت'));
+        document.head.appendChild(script);
+    });
+}
+
+async function uploadToBoomstreamTUS(file, title, onProgress) {
+    await ensureTusLoaded();
+
+    return new Promise((resolve, reject) => {
+        const upload = new window.tus.Upload(file, {
             endpoint: 'https://tus.boomstream.com/tus?code=gkeTof3U',
             retryDelays: [0, 3000, 5000, 10000],
             metadata: {
@@ -6806,6 +6788,7 @@ function uploadToBoomstreamTUS(file, title, onProgress) {
             },
             onSuccess: function () {
                 console.log('✅ اكتمل الرفع إلى Boomstream:', upload.url);
+                // استخراج المعرّف النظيف بدون معاملات الرابط
                 const uploadId = upload.url.split('/').pop().split('?')[0];
                 resolve({ uploadUrl: upload.url, uploadId });
             }
