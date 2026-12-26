@@ -1524,7 +1524,27 @@ body:has(.sidebar:not(.collapsed)) .page {
     z-index: 6 !important;
 }
 
- 
+ .preview-mute-btn {
+    position: absolute !important;
+    top: 8px !important;
+    right: 8px !important; /* تم نقله لليمين بعيداً عن زر الحذف */
+    left: auto !important;
+    z-index: 10 !important;
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 50% !important;
+    border: none !important;
+    background: rgba(0, 0, 0, 0.75) !important;
+    color: #fff !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+    font-size: 13px !important;
+    transition: background 0.2s ease, transform 0.15s ease;
+}
+
  
 
     </style>
@@ -2085,15 +2105,17 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
         }
 
  
-// 1. دالة توليد مشغل المعاينة مع تفعيل API الصوت
+// 1. دالة توليد مشغل المعاينة مع رابط يوتيوب الكامل وتفعيل API الصوت
 function buildPreviewHtml(ytId, videoUrl) {
     if (ytId) {
         const origin = encodeURIComponent(window.location.origin);
-        const embedUrl = 'https://youtube.com' + '/embed/' + ytId +
-            `?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${ytId}&enablejsapi=1&origin=${origin}`;
+        // بناء الرابط بتجميع النصوص لضمان عدم نقصان /embed/
+        const base = 'https://youtube.com' + '/embed/';
+        const params = `?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${ytId}&enablejsapi=1&origin=${origin}`;
+        
         return `
             <iframe class="hover-preview-frame"
-                src="${embedUrl}"
+                src="${base + ytId + params}"
                 frameborder="0"
                 allow="autoplay; encrypted-media">
             </iframe>
@@ -2113,52 +2135,51 @@ function buildPreviewHtml(ytId, videoUrl) {
     return '';
 }
 
-// 2. مستمع عام لتمرير الماوس على أي بطاقة (رئيسية أو مقترحة)
-let activePreviewCard = null;
-let previewDelayTimer = null;
+// 2. التحكم بزر الصوت دون فتح الفيديو (مع إجبار يوتيوب على تفعيل الصوت)
+document.addEventListener('click', (e) => {
+    const muteBtn = e.target.closest('.preview-mute-btn');
+    if (!muteBtn) return;
 
-document.addEventListener('mouseover', (e) => {
-    const card = e.target.closest('.video-card, .suggested-video');
-    if (!card || card === activePreviewCard) return;
+    e.stopPropagation();
+    e.preventDefault();
 
-    // إغلاق أي معاينة سابقة
-    clearTimeout(previewDelayTimer);
-    if (activePreviewCard) {
-        activePreviewCard.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
-        activePreviewCard = null;
+    const thumbBox = muteBtn.parentElement;
+    const frame = thumbBox.querySelector('.hover-preview-frame');
+    const isMuted = muteBtn.getAttribute('data-muted') === 'true';
+    const nextMuted = !isMuted;
+
+    muteBtn.setAttribute('data-muted', String(nextMuted));
+    muteBtn.innerHTML = nextMuted
+        ? '<i class="fas fa-volume-mute"></i>'
+        : '<i class="fas fa-volume-up"></i>';
+
+    if (frame && frame.tagName === 'IFRAME') {
+        const command = nextMuted ? 'mute' : 'unMute';
+        frame.contentWindow.postMessage(JSON.stringify({
+            event: 'command',
+            func: command,
+            args: []
+        }), '*');
+
+        // إرسال أمر ضبط الصوت وتأكيد التشغيل عند إلغاء الكتم
+        if (!nextMuted) {
+            frame.contentWindow.postMessage(JSON.stringify({
+                event: 'command',
+                func: 'setVolume',
+                args: [100]
+            }), '*');
+            frame.contentWindow.postMessage(JSON.stringify({
+                event: 'command',
+                func: 'playVideo',
+                args: []
+            }), '*');
+        }
+    } else if (frame && frame.tagName === 'VIDEO') {
+        frame.muted = nextMuted;
+        if (!nextMuted) frame.volume = 1;
     }
+}, true);
 
-    activePreviewCard = card;
-    const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
-    if (!thumbBox) return;
-
-    previewDelayTimer = setTimeout(() => {
-        if (activePreviewCard !== card) return;
-
-        // استخراج معرف يوتيوب من الصورة المصغرة أو من مصفوفة videos
-        const img = thumbBox.querySelector('img');
-        const imgSrc = img ? img.src : '';
-        const ytMatch = imgSrc.match(/\/vi\/([^\/]+)\//);
-        let ytId = ytMatch ? ytMatch[1] : null;
-        let videoUrl = '';
-
-        // البحث في مصفوفة videos إذا لم يكن يوتيوب أو للتأكد
-        const cardId = card.getAttribute('data-video-id');
-        if (!ytId && typeof videos !== 'undefined' && Array.isArray(videos)) {
-            const found = cardId
-                ? videos.find(v => v.id === cardId)
-                : videos.find(v => v.thumbnail === imgSrc);
-            if (found) {
-                ytId = found.videoId || '';
-                videoUrl = found.url || '';
-            }
-        }
-
-        if ((ytId || videoUrl) && !thumbBox.querySelector('.hover-preview-frame')) {
-            thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl));
-        }
-    }, 300);
-});
 
 document.addEventListener('mouseout', (e) => {
     if (!activePreviewCard) return;
