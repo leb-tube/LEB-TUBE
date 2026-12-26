@@ -2382,7 +2382,7 @@ function showPage(pageId) {
             </div>
 
 
-          <div id="cloudinarySourceSection" style="display:none;">
+         <div id="cloudinarySourceSection" style="display:none;">
     <div class="form-group">
         <label>رفع ملف الفيديو:</label>
         <div style="height: 260px; border-radius: 8px; overflow: hidden; border: 1px solid #333; background: #111;">
@@ -2401,6 +2401,7 @@ function showPage(pageId) {
         </small>
     </div>
 </div>
+
 
 
             <div class="form-group">
@@ -4484,99 +4485,93 @@ attachHoverPreview(videoCard, '.video-thumbnail', video);
             document.getElementById('videoDescription').value = '';
         }
 
-        async function addVideo() {
-            if (!currentUser) {
-                showMessage('addVideoMessage', 'يجب تسجيل الدخول لإضافة فيديو', 'error');
-                return;
+      async function addVideo() {
+    if (!currentUser) {
+        showMessage('addVideoMessage', 'يجب تسجيل الدخول لإضافة فيديو', 'error');
+        return;
+    }
+
+    const source = document.querySelector('input[name="videoSource"]:checked')?.value || 'youtube';
+    const titleInput = document.querySelector('#addVideoModal #videoTitle') || document.getElementById('videoTitle');
+    const title = titleInput?.value.trim() || '';
+    const description = document.getElementById('videoDescription').value.trim();
+    const category = document.getElementById('videoCategory').value;
+
+    if (!title) {
+        showMessage('addVideoMessage', 'يرجى إدخال عنوان الفيديو', 'error');
+        return;
+    }
+
+    const addBtn = document.querySelector('#addVideoModal .btn-primary');
+    const originalText = addBtn.innerHTML;
+    addBtn.disabled = true;
+
+    try {
+        let videoData = {
+            title,
+            description,
+            userId: currentUser.uid,
+            userName: currentUser.displayName || 'مستخدم',
+            views: 0,
+            likes: 0,
+            dislikes: 0,
+            category,
+            createdAt: new Date().toISOString(),
+            duration: '--:--'
+        };
+
+        if (source === 'youtube') {
+            const url = document.getElementById('videoUrl').value.trim();
+            if (!url) throw new Error('يرجى إدخال رابط YouTube');
+
+            const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+            const videoId = ytMatch ? ytMatch[1] : null;
+            if (!videoId) throw new Error('رابط YouTube غير صالح');
+
+            videoData = {
+                ...videoData,
+                url,
+                videoId,
+                platform: 'youtube',
+                thumbnail: `https://youtube.com{videoId}/hqdefault.jpg`
+            };
+
+        } else { // Boomstream
+            const mediaCode = document.getElementById('uploadedBoomstreamCode')?.value.trim();
+            if (!mediaCode) {
+                throw new Error('يرجى اختيار ورفع الفيديو داخل إطار Boomstream أولاً والانتظار حتى يكتمل الرفع');
             }
 
-            const source = document.querySelector('input[name="videoSource"]:checked')?.value || 'youtube';
-            const title = document.getElementById('videoTitle').value.trim();
-            const description = document.getElementById('videoDescription').value.trim();
-            const category = document.getElementById('videoCategory').value;
-
-            if (!title) {
-                showMessage('addVideoMessage', 'يرجى إدخال عنوان الفيديو', 'error');
-                return;
-            }
-
-            const addBtn = document.querySelector('#addVideoModal .btn-primary');
-            const originalText = addBtn.innerHTML;
-            addBtn.disabled = true;
-
-            try {
-                let videoData = {
-                    title,
-                    description,
-                    userId: currentUser.uid,
-                    userName: currentUser.displayName || 'مستخدم',
-                    views: 0,
-                    likes: 0,
-                    dislikes: 0,
-                    category,
-                    createdAt: new Date().toISOString(),
-                    duration: '--:--'
-                };
-
-                if (source === 'youtube') {
-                    const url = document.getElementById('videoUrl').value.trim();
-                    if (!url) throw new Error('يرجى إدخال رابط YouTube');
-
-                    let videoId = null;
-                    if (url.includes('youtube.com/watch?v=')) videoId = url.split('v=')[1]?.split('&')[0];
-                    else if (url.includes('youtu.be/')) videoId = url.split('youtu.be/')[1]?.split('?')[0];
-                    if (!videoId) throw new Error('رابط YouTube غير صالح');
-
-                    videoData = {
-                        ...videoData,
-                        url,
-                        videoId,
-                        platform: 'youtube',
-                        thumbnail: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
-                    };
-
-                } else { // cloudinary
-                    const fileInput = document.getElementById('videoFileInput');
-                    const file = fileInput.files[0];
-                    if (!file) throw new Error('يرجى اختيار ملف فيديو');
-                    if (!file.type.startsWith('video/')) throw new Error('الملف المختار ليس فيديو');
-
-                    if (file.size > 100 * 1024 * 1024) {
-                        throw new Error('حجم الفيديو كبير جداً (الحد الحالي 100MB). استخدم رابط YouTube أو ارفع ملفاً أصغر.');
-                    }
-
-                    addBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري رفع الفيديو...';
-                    showMessage('addVideoMessage', 'جاري رفع الفيديو إلى Cloudinary...', 'info');
-
-                    const videoUrl = await uploadToCloudinary(file, 'video');
-
-                    videoData = {
-                        ...videoData,
-                        url: videoUrl,
-                        videoId: null,
-                        platform: 'cloudinary',
-                        thumbnail: videoUrl.replace(/\.(mp4|webm|ogg|mov)(\?.*)?$/i, '.jpg'), // Cloudinary يولّد صورة مصغرة تلقائياً
-                        resourceType: 'video'
-                    };
-                }
-
-                const videoRef = database.ref('videos').push();
-                await videoRef.set(videoData);
-
-                showMessage('addVideoMessage', 'تم إضافة الفيديو بنجاح!', 'success');
-                setTimeout(() => {
-                    closeAddVideoModal();
-                    loadVideos();
-                }, 1500);
-
-            } catch (error) {
-                console.error('❌ خطأ في إضافة الفيديو:', error);
-                showMessage('addVideoMessage', error.message || 'حدث خطأ في إضافة الفيديو', 'error');
-            } finally {
-                addBtn.innerHTML = originalText;
-                addBtn.disabled = false;
-            }
+            videoData = {
+                ...videoData,
+                url: `https://boomstream.com{mediaCode}`,
+                videoId: mediaCode,
+                platform: 'boomstream',
+                thumbnail: 'https://placehold.co',
+                resourceType: 'video'
+            };
         }
+
+        const videoRef = database.ref('videos').push();
+        await videoRef.set(videoData);
+
+        showMessage('addVideoMessage', 'تم إضافة الفيديو بنجاح!', 'success');
+        setTimeout(() => {
+            const hidden = document.getElementById('uploadedBoomstreamCode');
+            if (hidden) hidden.value = '';
+            closeAddVideoModal();
+            loadVideos();
+        }, 1500);
+
+    } catch (error) {
+        console.error('❌ خطأ في إضافة الفيديو:', error);
+        showMessage('addVideoMessage', error.message || 'حدث خطأ في إضافة الفيديو', 'error');
+    } finally {
+        addBtn.innerHTML = originalText;
+        addBtn.disabled = false;
+    }
+}
+
 
        
 
