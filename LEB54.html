@@ -4486,6 +4486,14 @@ formData.append('upload_preset', preset);
                 fetchVideoInfo();
             }
         });
+window.addEventListener('load', () => {
+    setTimeout(() => {
+        const searchInput = document.querySelector('.search-box input');
+        if (searchInput && searchInput.value.includes('@')) {
+            searchInput.value = '';
+        }
+    }, 150);
+});
 
         function searchVideos() {
             const searchInput = document.querySelector('.search-box input');
