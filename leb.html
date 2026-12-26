@@ -2103,18 +2103,40 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             document.getElementById('youtubeSourceSection').style.display = source === 'youtube' ? 'block' : 'none';
             document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
         }
-// متغير عام لحفظ حالة الصوت المختارة (يبدأ صامتاً كما يفرض المتصفح)
+// متغير لحفظ تفضيل المستخدم للصوت
 let isPreviewMuted = true;
 
-// 1. توليد مشغل المعاينة بناءً على حالة الصوت الحالية
+// دالة مساعدة لإرسال أوامر الصوت ليوتيوب بأمان دون إيقاف الفيديو
+function syncFrameAudio(frame, shouldMute) {
+    if (!frame) return;
+    if (frame.tagName === 'IFRAME' && frame.contentWindow) {
+        frame.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
+        frame.contentWindow.postMessage(JSON.stringify({
+            event: 'command',
+            func: shouldMute ? 'mute' : 'unMute',
+            args: []
+        }), '*');
+        if (!shouldMute) {
+            frame.contentWindow.postMessage(JSON.stringify({
+                event: 'command',
+                func: 'setVolume',
+                args: [100]
+            }), '*');
+        }
+    } else if (frame.tagName === 'VIDEO') {
+        frame.muted = shouldMute;
+        if (!shouldMute) frame.volume = 1;
+    }
+}
+
+// 1. توليد مشغل المعاينة (يبدأ دائماً بـ mute=1 لضمان عمل الفيديو، ثم يفتح الصوت عند التحميل)
 function buildPreviewHtml(ytId, videoUrl) {
-    const muteParam = isPreviewMuted ? 1 : 0;
     const iconClass = isPreviewMuted ? 'fa-volume-mute' : 'fa-volume-up';
 
     if (ytId) {
         const origin = encodeURIComponent(window.location.origin);
         const base = 'https://youtube.com' + '/embed/';
-        const params = `?autoplay=1&mute=${muteParam}&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${ytId}&enablejsapi=1&origin=${origin}`;
+        const params = `?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${ytId}&enablejsapi=1&origin=${origin}`;
 
         return `
             <iframe class="hover-preview-frame"
@@ -2129,7 +2151,7 @@ function buildPreviewHtml(ytId, videoUrl) {
     }
     if (videoUrl) {
         return `
-            <video class="hover-preview-frame" src="${videoUrl}" ${isPreviewMuted ? 'muted' : ''} loop playsinline autoplay></video>
+            <video class="hover-preview-frame" src="${videoUrl}" muted loop playsinline autoplay></video>
             <button type="button" class="preview-mute-btn" title="تشغيل/كتم الصوت">
                 <i class="fas ${iconClass}"></i>
             </button>
@@ -2178,6 +2200,17 @@ document.addEventListener('mouseover', (e) => {
 
         if ((ytId || videoUrl) && !thumbBox.querySelector('.hover-preview-frame')) {
             thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl));
+
+            const frame = thumbBox.querySelector('.hover-preview-frame');
+            // إذا كان المستخدم قد فعّل الصوت سابقاً، نفعّله تلقائياً بعد بدء الفيديو بنصف ثانية
+            if (frame && !isPreviewMuted) {
+                frame.addEventListener('load', () => {
+                    setTimeout(() => syncFrameAudio(frame, false), 400);
+                });
+                if (frame.tagName === 'VIDEO') {
+                    syncFrameAudio(frame, false);
+                }
+            }
         }
     }, 300);
 });
@@ -2192,7 +2225,7 @@ document.addEventListener('mouseout', (e) => {
     }
 });
 
-// 4. التحكم بزر الصوت وتفعيل قناة الاتصال مع يوتيوب
+// 4. التحكم بزر الصوت عند النقر (مع إبقاء الفيديو مستمراً في العمل)
 document.addEventListener('click', (e) => {
     const muteBtn = e.target.closest('.preview-mute-btn');
     if (!muteBtn) return;
@@ -2200,10 +2233,8 @@ document.addEventListener('click', (e) => {
     e.stopPropagation();
     e.preventDefault();
 
-    // عكس حالة الصوت العامة وحفظها لكل الفيديوهات القادمة
     isPreviewMuted = !isPreviewMuted;
 
-    // تحديث شكل كل أزرار الصوت الظاهرة
     document.querySelectorAll('.preview-mute-btn').forEach(btn => {
         btn.innerHTML = isPreviewMuted
             ? '<i class="fas fa-volume-mute"></i>'
@@ -2212,37 +2243,7 @@ document.addEventListener('click', (e) => {
 
     const thumbBox = muteBtn.parentElement;
     const frame = thumbBox.querySelector('.hover-preview-frame');
-
-    if (frame && frame.tagName === 'IFRAME') {
-        // 1. تفعيل الاستماع أولاً حتى يقبل يوتيوب الأوامر
-        frame.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
-
-        // 2. إرسال أمر كتم أو تشغيل الصوت
-        frame.contentWindow.postMessage(JSON.stringify({
-            event: 'command',
-            func: isPreviewMuted ? 'mute' : 'unMute',
-            args: []
-        }), '*');
-
-        if (!isPreviewMuted) {
-            frame.contentWindow.postMessage(JSON.stringify({
-                event: 'command',
-                func: 'setVolume',
-                args: [100]
-            }), '*');
-            frame.contentWindow.postMessage(JSON.stringify({
-                event: 'command',
-                func: 'playVideo',
-                args: []
-            }), '*');
-        }
-    } else if (frame && frame.tagName === 'VIDEO') {
-        frame.muted = isPreviewMuted;
-        if (!isPreviewMuted) {
-            frame.volume = 1;
-            frame.play().catch(() => {});
-        }
-    }
+    syncFrameAudio(frame, isPreviewMuted);
 }, true);
 
 
