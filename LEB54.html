@@ -1390,70 +1390,75 @@ body:has(.sidebar:not(.collapsed)) .page {
   .video-grid { gap: 16px; }
 }
      /* تنسيق حاوية التعليق لضمان تموضع الزر بدقة */
-.comment {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  transition: background-color 0.2s ease;
-}
-
-.comment:hover {
-  background-color: rgba(0, 0, 0, 0.03);
-}
-
-/* زر الحذف - مخفي افتراضياً */
-.delete-comment-btn {
-  position: absolute;
-  top: 10px;
-  left: 10px; /* مناسب للغة العربية RTL - اجعله right: 10px إذا كان موقعك LTR */
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 50%;
-  background-color: transparent;
-  color: #8a8d91;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   
-  /* إخفاء الزر مع تأثير ظهور ناعم */
-  opacity: 0;
-  visibility: hidden;
-  transform: scale(0.85);
-  transition: all 0.2s ease;
-}
-
-/* إظهار الزر عند تمرير الماوس على التعليق أو التركيز عليه */
-.comment:hover .delete-comment-btn,
-.comment:focus-within .delete-comment-btn {
-  opacity: 1;
-  visibility: visible;
-  transform: scale(1);
-}
-
-/* تأثير عند تمرير الماوس على زر السلة نفسه */
-.delete-comment-btn:hover {
-  background-color: rgba(255, 71, 87, 0.12);
-  color: #ff4757;
-  transform: scale(1.08);
-}
-
-.delete-comment-btn:active {
-  transform: scale(0.95);
-}
-
-/* إظهار الزر دائماً وبشكل خفيف على شاشات اللمس (الجوال) لعدم وجود hover */
-@media (hover: none) {
-  .delete-comment-btn {
-    opacity: 0.65;
-    visibility: visible;
-    transform: scale(1);
-  }
-}
+    .comment {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      transition: background-color 0.2s ease;
+    }
+    .comment:hover {
+      background-color: rgba(0, 0, 0, 0.03);
+    }
+    .delete-comment-btn {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      width: 30px;
+      height: 30px;
+      border: none;
+      border-radius: 50%;
+      background-color: transparent;
+      color: #8a8d91;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transform: scale(0.85);
+      transition: all 0.2s ease;
+    }
+    .comment:hover .delete-comment-btn,
+    .comment:focus-within .delete-comment-btn {
+      opacity: 1;
+      visibility: visible;
+      transform: scale(1);
+    }
+    .delete-comment-btn:hover {
+      background-color: rgba(255, 71, 87, 0.12);
+      color: #ff4757;
+      transform: scale(1.08);
+    }
+    .comment-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 6px;
+    }
+    .comment-action {
+      background: transparent;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #65676b;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.2s ease;
+    }
+    .comment-action:hover {
+      background-color: rgba(0, 0, 0, 0.05);
+      color: #1877f2;
+    }
+ 
 
     </style>
 </head>
