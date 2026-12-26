@@ -6766,37 +6766,64 @@ function ensureTusLoaded() {
     });
 }
 
-async function uploadToBoomstreamTUS(file, title, onProgress) {
-    await ensureTusLoaded();
+ async function uploadToBoomstreamTUS(file, title, onProgress) {
+    const endpoint = 'https://boomstream.com';
 
+    // 1. إنشاء جلسة الرفع والحصول على رابط الملف المؤقت
+    const metadata = [
+        `filename ${btoa(unescape(encodeURIComponent(file.name)))}`,
+        `filetype ${btoa(file.type || 'video/mp4')}`,
+        `title ${btoa(unescape(encodeURIComponent(title)))}`
+    ].join(',');
+
+    const createRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'Tus-Resumable': '1.0.0',
+            'Upload-Length': String(file.size),
+            'Upload-Metadata': metadata
+        }
+    });
+
+    if (!createRes.ok) {
+        throw new Error(`فشل بدء الرفع (${createRes.status})`);
+    }
+
+    const uploadUrl = createRes.headers.get('Location');
+    if (!uploadUrl) {
+        throw new Error('لم يُرجع خادم Boomstream رابط الرفع');
+    }
+
+    // 2. رفع ملف الفيديو الفعلي مع متابعة نسبة التقدم
     return new Promise((resolve, reject) => {
-        const upload = new window.tus.Upload(file, {
-            endpoint: 'https://tus.boomstream.com/tus?code=gkeTof3U',
-            retryDelays: [0, 3000, 5000, 10000],
-            metadata: {
-                filename: file.name,
-                filetype: file.type,
-                title: title
-            },
-            onError: function (error) {
-                console.error('❌ خطأ TUS:', error);
-                reject(new Error('فشل رفع الفيديو إلى Boomstream: ' + error.message));
-            },
-            onProgress: function (bytesUploaded, bytesTotal) {
-                const percentage = ((bytesUploaded / bytesTotal) * 100).toFixed(1);
-                if (onProgress) onProgress(percentage);
-            },
-            onSuccess: function () {
-                console.log('✅ اكتمل الرفع إلى Boomstream:', upload.url);
-                // استخراج المعرّف النظيف بدون معاملات الرابط
-                const uploadId = upload.url.split('/').pop().split('?')[0];
-                resolve({ uploadUrl: upload.url, uploadId });
-            }
-        });
+        const xhr = new XMLHttpRequest();
+        xhr.open('PATCH', uploadUrl, true);
+        xhr.setRequestHeader('Tus-Resumable', '1.0.0');
+        xhr.setRequestHeader('Upload-Offset', '0');
+        xhr.setRequestHeader('Content-Type', 'application/offset+octet-stream');
 
-        upload.start();
+        xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable && onProgress) {
+                const percentage = ((event.loaded / event.total) * 100).toFixed(1);
+                onProgress(percentage);
+            }
+        };
+
+        xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                console.log('✅ اكتمل الرفع إلى Boomstream:', uploadUrl);
+                const uploadId = uploadUrl.split('/').pop().split('?')[0];
+                resolve({ uploadUrl, uploadId });
+            } else {
+                reject(new Error(`فشل رفع الملف (${xhr.status})`));
+            }
+        };
+
+        xhr.onerror = () => reject(new Error('انقطع الاتصال أثناء رفع الفيديو'));
+        xhr.send(file);
     });
 }
+
 
   
     </script>
