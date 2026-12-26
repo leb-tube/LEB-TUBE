@@ -2104,15 +2104,13 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
         }
 
- 
-// 1. دالة توليد مشغل المعاينة مع رابط يوتيوب الكامل وتفعيل API الصوت
+// 1. دالة توليد مشغل المعاينة مع تفعيل API الصوت
 function buildPreviewHtml(ytId, videoUrl) {
     if (ytId) {
         const origin = encodeURIComponent(window.location.origin);
-        // بناء الرابط بتجميع النصوص لضمان عدم نقصان /embed/
-        const base = 'https://youtube.com' + '/embed/';
+        const base = 'https://www.youtube.com' + '/embed/';
         const params = `?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${ytId}&enablejsapi=1&origin=${origin}`;
-        
+
         return `
             <iframe class="hover-preview-frame"
                 src="${base + ytId + params}"
@@ -2135,7 +2133,61 @@ function buildPreviewHtml(ytId, videoUrl) {
     return '';
 }
 
-// 2. التحكم بزر الصوت دون فتح الفيديو (مع إجبار يوتيوب على تفعيل الصوت)
+// 2. مستمع عام لتمرير الماوس على أي بطاقة (رئيسية أو مقترحة)
+let activePreviewCard = null;
+let previewDelayTimer = null;
+
+document.addEventListener('mouseover', (e) => {
+    const card = e.target.closest('.video-card, .suggested-video');
+    if (!card || card === activePreviewCard) return;
+
+    clearTimeout(previewDelayTimer);
+    if (activePreviewCard) {
+        activePreviewCard.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
+        activePreviewCard = null;
+    }
+
+    activePreviewCard = card;
+    const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
+    if (!thumbBox) return;
+
+    previewDelayTimer = setTimeout(() => {
+        if (activePreviewCard !== card) return;
+
+        const img = thumbBox.querySelector('img');
+        const imgSrc = img ? img.src : '';
+        const ytMatch = imgSrc.match(/\/vi\/([^\/]+)\//);
+        let ytId = ytMatch ? ytMatch[1] : null;
+        let videoUrl = '';
+
+        const cardId = card.getAttribute('data-video-id');
+        if (!ytId && typeof videos !== 'undefined' && Array.isArray(videos)) {
+            const found = cardId
+                ? videos.find(v => v.id === cardId)
+                : videos.find(v => v.thumbnail === imgSrc);
+            if (found) {
+                ytId = found.videoId || '';
+                videoUrl = found.url || '';
+            }
+        }
+
+        if ((ytId || videoUrl) && !thumbBox.querySelector('.hover-preview-frame')) {
+            thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl));
+        }
+    }, 300);
+});
+
+// 3. إغلاق المعاينة عند خروج الماوس من البطاقة
+document.addEventListener('mouseout', (e) => {
+    if (!activePreviewCard) return;
+    if (!activePreviewCard.contains(e.relatedTarget)) {
+        clearTimeout(previewDelayTimer);
+        activePreviewCard.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
+        activePreviewCard = null;
+    }
+});
+
+// 4. التحكم بزر الصوت دون فتح الفيديو (مع إجبار يوتيوب على تفعيل الصوت)
 document.addEventListener('click', (e) => {
     const muteBtn = e.target.closest('.preview-mute-btn');
     if (!muteBtn) return;
@@ -2161,7 +2213,6 @@ document.addEventListener('click', (e) => {
             args: []
         }), '*');
 
-        // إرسال أمر ضبط الصوت وتأكيد التشغيل عند إلغاء الكتم
         if (!nextMuted) {
             frame.contentWindow.postMessage(JSON.stringify({
                 event: 'command',
@@ -2179,49 +2230,6 @@ document.addEventListener('click', (e) => {
         if (!nextMuted) frame.volume = 1;
     }
 }, true);
-
-
-document.addEventListener('mouseout', (e) => {
-    if (!activePreviewCard) return;
-    // التأكد أن الماوس غادر البطاقة بالكامل ولم ينتقل لعنصر بداخلها
-    if (!activePreviewCard.contains(e.relatedTarget)) {
-        clearTimeout(previewDelayTimer);
-        activePreviewCard.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
-        activePreviewCard = null;
-    }
-});
-
-// 3. التحكم بزر الصوت الصامت دون فتح الفيديو (دون تفعيل playVideo)
-document.addEventListener('click', (e) => {
-    const muteBtn = e.target.closest('.preview-mute-btn');
-    if (!muteBtn) return;
-
-    e.stopPropagation();
-    e.preventDefault();
-
-    const thumbBox = muteBtn.parentElement;
-    const frame = thumbBox.querySelector('.hover-preview-frame');
-    const isMuted = muteBtn.getAttribute('data-muted') === 'true';
-    const nextMuted = !isMuted;
-
-    muteBtn.setAttribute('data-muted', String(nextMuted));
-    muteBtn.innerHTML = nextMuted
-        ? '<i class="fas fa-volume-mute"></i>'
-        : '<i class="fas fa-volume-up"></i>';
-
-    if (frame && frame.tagName === 'IFRAME') {
-        const command = nextMuted ? 'mute' : 'unMute';
-        frame.contentWindow.postMessage(JSON.stringify({
-            event: 'command',
-            func: command,
-            args: []
-        }), '*');
-    } else if (frame && frame.tagName === 'VIDEO') {
-        frame.muted = nextMuted;
-    }
-}, true); // استخدام capture=true لمنع onclick="playVideo()" من العمل عند ضغط زر الصوت
-
- 
 
 
        function loadSuggestedVideos(currentVideoId) {
