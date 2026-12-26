@@ -2103,46 +2103,61 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             document.getElementById('youtubeSourceSection').style.display = source === 'youtube' ? 'block' : 'none';
             document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
         }
-// متغير لحفظ تفضيل المستخدم للصوت
-let isPreviewMuted = true;
+// متغير لحفظ تفضيل المستخدم للصوت (يُقرأ من localStorage ليبقى محفوظاً)
+let isPreviewMuted = localStorage.getItem('previewMuted') !== 'false';
 
-// دالة مساعدة لإرسال أوامر الصوت ليوتيوب بأمان دون إيقاف الفيديو
+// دالة مساعدة لإرسال أوامر الصوت ليوتيوب بأمان
 function syncFrameAudio(frame, shouldMute) {
     if (!frame) return;
-    if (frame.tagName === 'IFRAME' && frame.contentWindow) {
-        frame.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
-        frame.contentWindow.postMessage(JSON.stringify({
-            event: 'command',
-            func: shouldMute ? 'mute' : 'unMute',
-            args: []
-        }), '*');
-        if (!shouldMute) {
-            frame.contentWindow.postMessage(JSON.stringify({
+
+    if (frame.tagName === 'IFRAME') {
+        const win = frame.contentWindow;
+        if (!win) return;
+        // نرسل الأمر عدة مرات لضمان وصوله بعد جاهزية المشغل
+        const send = () => {
+            win.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
+            win.postMessage(JSON.stringify({
                 event: 'command',
-                func: 'setVolume',
-                args: [100]
+                func: shouldMute ? 'mute' : 'unMute',
+                args: []
             }), '*');
-        }
+            if (!shouldMute) {
+                win.postMessage(JSON.stringify({
+                    event: 'command',
+                    func: 'setVolume',
+                    args: [100]
+                }), '*');
+            }
+        };
+        send();
+        setTimeout(send, 500);
+        setTimeout(send, 1200);
     } else if (frame.tagName === 'VIDEO') {
         frame.muted = shouldMute;
-        if (!shouldMute) frame.volume = 1;
+        if (!shouldMute) {
+            frame.volume = 1;
+            // محاولة التشغيل إن كان متوقفاً
+            const p = frame.play();
+            if (p && p.catch) p.catch(() => {});
+        }
     }
 }
 
-// 1. توليد مشغل المعاينة (يبدأ دائماً بـ mute=1 لضمان عمل الفيديو، ثم يفتح الصوت عند التحميل)
+// 1. توليد مشغل المعاينة
 function buildPreviewHtml(ytId, videoUrl) {
     const iconClass = isPreviewMuted ? 'fa-volume-mute' : 'fa-volume-up';
 
     if (ytId) {
         const origin = encodeURIComponent(window.location.origin);
-        const base = 'https://youtube.com' + '/embed/';
+        // ملاحظة مهمة: نبدأ بـ mute=1 دائماً لضمان السماح بالتشغيل التلقائي
         const params = `?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${ytId}&enablejsapi=1&origin=${origin}`;
 
         return `
             <iframe class="hover-preview-frame"
-                src="${base + ytId + params}"
+                src="https://www.youtube.com/embed/${ytId}${params}"
                 frameborder="0"
-                allow="autoplay; encrypted-media">
+                allow="autoplay; encrypted-media"
+                allowfullscreen>
             </iframe>
             <button type="button" class="preview-mute-btn" title="تشغيل/كتم الصوت">
                 <i class="fas ${iconClass}"></i>
@@ -2160,7 +2175,7 @@ function buildPreviewHtml(ytId, videoUrl) {
     return '';
 }
 
-// 2. مستمع عام لتمرير الماوس على أي بطاقة
+// 2. مستمع عام لتمرير الماوس
 let activePreviewCard = null;
 let previewDelayTimer = null;
 
@@ -2202,20 +2217,27 @@ document.addEventListener('mouseover', (e) => {
             thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl));
 
             const frame = thumbBox.querySelector('.hover-preview-frame');
-            // إذا كان المستخدم قد فعّل الصوت سابقاً، نفعّله تلقائياً بعد بدء الفيديو بنصف ثانية
-            if (frame && !isPreviewMuted) {
-                frame.addEventListener('load', () => {
-                    setTimeout(() => syncFrameAudio(frame, false), 400);
-                });
-                if (frame.tagName === 'VIDEO') {
-                    syncFrameAudio(frame, false);
+
+            // ✅ الحل: ننتظر تحميل الـ iframe ثم نطبّق تفضيل الصوت بعد فترة كافية
+            if (frame) {
+                const applyPreference = () => {
+                    // نطبّق التفضيل بعد أن يبدأ الفيديو فعلياً
+                    setTimeout(() => syncFrameAudio(frame, isPreviewMuted), 800);
+                };
+                if (frame.tagName === 'IFRAME') {
+                    frame.addEventListener('load', applyPreference, { once: true });
+                    // احتياطي في حال لم يُطلق حدث load
+                    setTimeout(applyPreference, 1500);
+                } else {
+                    // فيديو HTML5: نطبّق فوراً
+                    applyPreference();
                 }
             }
         }
     }, 300);
 });
 
-// 3. إغلاق المعاينة عند خروج الماوس من البطاقة
+// 3. إغلاق المعاينة عند خروج الماوس
 document.addEventListener('mouseout', (e) => {
     if (!activePreviewCard) return;
     if (!activePreviewCard.contains(e.relatedTarget)) {
@@ -2225,7 +2247,7 @@ document.addEventListener('mouseout', (e) => {
     }
 });
 
-// 4. التحكم بزر الصوت عند النقر (مع إبقاء الفيديو مستمراً في العمل)
+// 4. التحكم بزر الصوت عند النقر
 document.addEventListener('click', (e) => {
     const muteBtn = e.target.closest('.preview-mute-btn');
     if (!muteBtn) return;
@@ -2234,6 +2256,7 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
 
     isPreviewMuted = !isPreviewMuted;
+    localStorage.setItem('previewMuted', String(isPreviewMuted));
 
     document.querySelectorAll('.preview-mute-btn').forEach(btn => {
         btn.innerHTML = isPreviewMuted
@@ -2245,7 +2268,6 @@ document.addEventListener('click', (e) => {
     const frame = thumbBox.querySelector('.hover-preview-frame');
     syncFrameAudio(frame, isPreviewMuted);
 }, true);
-
 
        function loadSuggestedVideos(currentVideoId) {
     const suggestedVideosContainer = document.getElementById('suggestedVideos');
