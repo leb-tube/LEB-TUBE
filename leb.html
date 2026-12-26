@@ -2069,9 +2069,12 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
 function getPreviewEmbedHtml(video) {
     if (video.platform === 'youtube' || video.videoId || (video.url && (video.url.includes('youtu.be') || video.url.includes('youtube.com')))) {
         const ytId = video.videoId || (video.url.includes('v=') ? video.url.split('v=')[1].split('&')[0] : video.url.split('/').pop().split('?')[0]);
+        const embedBase = 'https://www.youtube.com' + '/embed/';
+        const embedParams = '?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=' + ytId;
+        
         return `
             <iframe class="hover-preview-frame"
-                src="https://youtube-nocookie.com{ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${ytId}"
+                src="${embedBase + ytId + embedParams}"
                 frameborder="0"
                 allow="autoplay; encrypted-media">
             </iframe>
@@ -2082,6 +2085,7 @@ function getPreviewEmbedHtml(video) {
     }
     return '';
 }
+
 
 function attachHoverPreview(cardElement, thumbnailSelector, video) {
     const thumbContainer = cardElement.querySelector(thumbnailSelector);
