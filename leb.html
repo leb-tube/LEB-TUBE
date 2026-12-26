@@ -6,6 +6,9 @@
     <meta http-equiv="Permissions-Policy" content="autoplay=*, encrypted-media=*, accelerometer=*, gyroscope=*, picture-in-picture=*, clipboard-write=*">
     <title>LEB-TUBE - منصة الفيديوهات العربية</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://youtube.com">
+<link rel="preconnect" href="https://ytimg.com">
+
  <style>
  
 :root {
@@ -1485,28 +1488,14 @@ body:has(.sidebar:not(.collapsed)) .page {
     height: 100% !important;
     border: none !important;
     z-index: 5 !important;
-    pointer-events: none !important; /* يمرر النقرة للبطاقة لتشغيل playVideo */
-    background: #000;
+    pointer-events: none !important;
+    background: transparent !important; /* إزالة الخلفية السوداء */
+    opacity: 0; /* مخفي حتى يبدأ التشغيل */
+    transition: opacity 0.25s ease-in-out;
 }
 
-.preview-mute-btn {
-    position: absolute !important;
-    top: 8px !important;
-    left: 8px !important;
-    z-index: 10 !important;
-    width: 32px !important;
-    height: 32px !important;
-    border-radius: 50% !important;
-    border: none !important;
-    background: rgba(0, 0, 0, 0.75) !important;
-    color: #fff !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    cursor: pointer !important;
-    pointer-events: auto !important; /* قابل للنقر لتشغيل/كتم الصوت */
-    font-size: 13px !important;
-    transition: background 0.2s ease, transform 0.15s ease;
+.hover-preview-frame.is-ready {
+    opacity: 1; /* يظهر بسلاسة فوق الصورة المصغرة */
 }
 
 .preview-mute-btn:hover {
@@ -1972,7 +1961,7 @@ body:has(.sidebar:not(.collapsed)) .page {
                         </iframe>
                     </div>
                     <div class="video-player-info">
-                        <h1 class="video-player-title-large" id="videoTitle">عنوان الفيديو</h1>
+                        <h1 class="video-player-title-large" id="videoTitlelarge">عنوان الفيديو</h1>
                         <div class="video-player-stats">
                             <div class="video-views" id="videoViews">0 مشاهدة</div>
                             <div class="video-actions">
@@ -2175,7 +2164,7 @@ function buildPreviewHtml(ytId, videoUrl) {
     return '';
 }
 
-// 2. مستمع عام لتمرير الماوس
+// 2. مستمع عام لتمرير الماوس (نسخة سريعة بدون شاشة سوداء)
 let activePreviewCard = null;
 let previewDelayTimer = null;
 
@@ -2193,6 +2182,7 @@ document.addEventListener('mouseover', (e) => {
     const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
     if (!thumbBox) return;
 
+    // تقليل الانتظار إلى 100ms فقط لاستجابة شبه فورية
     previewDelayTimer = setTimeout(() => {
         if (activePreviewCard !== card) return;
 
@@ -2217,25 +2207,27 @@ document.addEventListener('mouseover', (e) => {
             thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl));
 
             const frame = thumbBox.querySelector('.hover-preview-frame');
-
-            // ✅ الحل: ننتظر تحميل الـ iframe ثم نطبّق تفضيل الصوت بعد فترة كافية
             if (frame) {
-                const applyPreference = () => {
-                    // نطبّق التفضيل بعد أن يبدأ الفيديو فعلياً
+                const showFrameAndSync = () => {
+                    // إظهار الفيديو بنعومة فوق الصورة المصغرة بعد بدء الإطارات الأولى
+                    setTimeout(() => {
+                        if (frame) frame.classList.add('is-ready');
+                    }, 350);
                     setTimeout(() => syncFrameAudio(frame, isPreviewMuted), 800);
                 };
+
                 if (frame.tagName === 'IFRAME') {
-                    frame.addEventListener('load', applyPreference, { once: true });
-                    // احتياطي في حال لم يُطلق حدث load
-                    setTimeout(applyPreference, 1500);
+                    frame.addEventListener('load', showFrameAndSync, { once: true });
+                    setTimeout(showFrameAndSync, 1200);
                 } else {
-                    // فيديو HTML5: نطبّق فوراً
-                    applyPreference();
+                    frame.addEventListener('playing', () => frame.classList.add('is-ready'), { once: true });
+                    syncFrameAudio(frame, isPreviewMuted);
                 }
             }
         }
-    }, 300);
+    }, 10);
 });
+
 
 // 3. إغلاق المعاينة عند خروج الماوس
 document.addEventListener('mouseout', (e) => {
@@ -2872,6 +2864,7 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
             const videoIframe = document.getElementById('videoIframe');
             const videoIframeContainer = document.getElementById('videoIframeContainer');
             const videoTitle = document.getElementById('videoTitle');
+            const videoTitlelarge = document.getElementById('videoTitlelarge'); 
             const videoViews = document.getElementById('videoViews');
             const channelName = document.getElementById('channelName');
             const channelAvatar = document.getElementById('channelAvatar');
@@ -2883,6 +2876,7 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
             const dislikeBtn = document.getElementById('dislikeBtn');
             const subscribeBtn = document.getElementById('subscribeBtn');
 
+            videoTitlelarge.textContent = video.title ||'بدون عنوان ' ; 
             videoTitle.textContent = video.title || 'بدون عنوان';
             videoViews.textContent = `${video.views || 0} مشاهدة`;
             channelName.textContent = video.userName || 'مستخدم';
@@ -4938,6 +4932,108 @@ async function toggleDislike() {
     dislikeBtn.classList.toggle('active', !alreadyDisliked);
     dislikeBtn.querySelector('i').className = alreadyDisliked ? 'far fa-thumbs-down' : 'fas fa-thumbs-down';
 }
+// قسم الماوس //
+// دالة موحدة لبدء المعاينة على أي بطاقة (تُستخدم للماوس وللهاتف معاً)
+function startCardPreview(card, delay = 10) {
+    if (!card || card === activePreviewCard) return;
+
+    clearTimeout(previewDelayTimer);
+    if (activePreviewCard) {
+        activePreviewCard.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
+        activePreviewCard = null;
+    }
+
+    activePreviewCard = card;
+    const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
+    if (!thumbBox) return;
+
+    previewDelayTimer = setTimeout(() => {
+        if (activePreviewCard !== card) return;
+
+        const img = thumbBox.querySelector('img');
+        const imgSrc = img ? img.src : '';
+        const ytMatch = imgSrc.match(/\/vi\/([^\/]+)\//);
+        let ytId = ytMatch ? ytMatch[1] : null;
+        let videoUrl = '';
+
+        const cardId = card.getAttribute('data-video-id');
+        if (!ytId && typeof videos !== 'undefined' && Array.isArray(videos)) {
+            const found = cardId
+                ? videos.find(v => v.id === cardId)
+                : videos.find(v => v.thumbnail === imgSrc);
+            if (found) {
+                ytId = found.videoId || '';
+                videoUrl = found.url || '';
+            }
+        }
+
+        if ((ytId || videoUrl) && !thumbBox.querySelector('.hover-preview-frame')) {
+            thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl));
+
+            const frame = thumbBox.querySelector('.hover-preview-frame');
+            if (frame) {
+                const showFrameAndSync = () => {
+                    setTimeout(() => {
+                        if (frame) frame.classList.add('is-ready');
+                    }, 350);
+                    setTimeout(() => syncFrameAudio(frame, isPreviewMuted), 800);
+                };
+
+                if (frame.tagName === 'IFRAME') {
+                    frame.addEventListener('load', showFrameAndSync, { once: true });
+                    setTimeout(showFrameAndSync, 1200);
+                } else {
+                    frame.addEventListener('playing', () => frame.classList.add('is-ready'), { once: true });
+                    syncFrameAudio(frame, isPreviewMuted);
+                }
+            }
+        }
+    }, delay);
+}
+
+// 1. للكمبيوتر (أجهزة الماوس)
+document.addEventListener('mouseover', (e) => {
+    if (window.matchMedia('(hover: none)').matches) return;
+    const card = e.target.closest('.video-card, .suggested-video');
+    if (card) startCardPreview(card, 10);
+});
+
+// 2. للهاتف والتابلت (تشغيل البطاقة الظاهرة في منتصف الشاشة أثناء التمرير)
+let mobileScrollTimer = null;
+function handleMobileScrollPreview() {
+    if (!window.matchMedia('(hover: none)').matches) return;
+
+    clearTimeout(mobileScrollTimer);
+    mobileScrollTimer = setTimeout(() => {
+        const cards = document.querySelectorAll('.video-card, .suggested-video');
+        if (!cards.length) return;
+
+        const screenCenter = window.innerHeight / 2;
+        let closestCard = null;
+        let minDistance = Infinity;
+
+        cards.forEach(card => {
+            const rect = card.getBoundingClientRect();
+            // التأكد أن البطاقة مرئية داخل الشاشة
+            if (rect.top >= 0 && rect.bottom <= window.innerHeight) {
+                const cardCenter = rect.top + rect.height / 2;
+                const distance = Math.abs(screenCenter - cardCenter);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    closestCard = card;
+                }
+            }
+        });
+
+        if (closestCard) {
+            startCardPreview(closestCard, 150);
+        }
+    }, 250); // ينتظر توقف التمرير لربع ثانية ثم يشغّل الفيديو الأوسط
+}
+
+window.addEventListener('scroll', handleMobileScrollPreview, { passive: true });
+window.addEventListener('load', handleMobileScrollPreview);
+
     </script>
 </body>
 
