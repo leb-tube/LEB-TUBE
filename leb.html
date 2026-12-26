@@ -9,8 +9,6 @@
     <link rel="preconnect" href="https://youtube.com">
 <link rel="preconnect" href="https://ytimg.com">
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://jsdelivr.net"></script>
-<script src="https://unpkg.com"></script>
 
  <style>
  
@@ -2383,16 +2381,30 @@ function showPage(pageId) {
                 </div>
             </div>
 
-<div id="cloudinarySourceSection" style="display:none;">
+
+ <div id="cloudinarySourceSection" style="display:none;">
     <div class="form-group">
-        <label for="videoFileInput">اختر ملف الفيديو من جهازك:</label>
-        <input type="file" id="videoFileInput" accept="video/*" onchange="previewVideoFile(this)">
-        <small id="videoFileInfo" style="color:#aaa; display:block; margin-top:6px;"></small>
-        <div id="videoUploadProgress" style="margin-top:8px; color:#4caf50; font-weight:bold;"></div>
+        <label>رفع ملف الفيديو:</label>
+        <div style="height: 260px; border-radius: 8px; overflow: hidden; border: 1px solid #333; background: #111;">
+            <iframe 
+                id="boomstreamUploader"
+                src="https://boomstream.com/api/media/iframeupload?hash=R47fYEHFZ5SGMyEvqiMPMGmGoSWJCe8k" 
+                width="100%" 
+                height="100%" 
+                frameborder="0" 
+                scrolling="no">
+            </iframe>
+        </div>
+        <input type="hidden" id="uploadedBoomstreamCode">
+        <small id="videoFileInfo" style="color:#aaa; display:block; margin-top:6px;">
+            اختر ملف الفيديو داخل الإطار أعلاه وانتظر اكتمال الرفع قبل الضغط على حفظ.
+        </small>
     </div>
 </div>
 
- 
+
+
+
 
             <div class="form-group">
                 <label for="videoTitle">عنوان الفيديو:</label>
@@ -4474,37 +4486,8 @@ attachHoverPreview(videoCard, '.video-thumbnail', video);
             document.getElementById('videoTitle').value = '';
             document.getElementById('videoDescription').value = '';
         }
- function uploadToBoomstreamTUS(file, title, onProgress) {
-    return new Promise((resolve, reject) => {
-        const upload = new tus.Upload(file, {
-            endpoint: 'https://tus.boomstream.com/tus?code=gkeTof3U',
-            retryDelays: [0, 3000, 5000, 10000],
-            metadata: {
-                filename: file.name,
-                filetype: file.type,
-                title: title
-            },
-            onError: function (error) {
-                console.error('❌ خطأ TUS:', error);
-                reject(new Error('فشل رفع الفيديو إلى Boomstream: ' + error.message));
-            },
-            onProgress: function (bytesUploaded, bytesTotal) {
-                const percentage = ((bytesUploaded / bytesTotal) * 100).toFixed(1);
-                if (onProgress) onProgress(percentage);
-            },
-            onSuccess: function () {
-                console.log('✅ اكتمل الرفع إلى Boomstream:', upload.url);
-                // استخراج معرّف الملف من رابط TUS الناتج
-                const uploadId = upload.url.split('/').pop();
-                resolve({ uploadUrl: upload.url, uploadId });
-            }
-        });
 
-        upload.start();
-    });
-}
-
-async function addVideo() {
+      async function addVideo() {
     if (!currentUser) {
         showMessage('addVideoMessage', 'يجب تسجيل الدخول لإضافة فيديو', 'error');
         return;
@@ -4555,25 +4538,16 @@ async function addVideo() {
                 thumbnail: `https://youtube.com{videoId}/hqdefault.jpg`
             };
 
-        } else { // الرفع إلى Boomstream عبر TUS
-            const fileInput = document.getElementById('videoFileInput');
-            const file = fileInput.files[0];
-            if (!file) throw new Error('يرجى اختيار ملف فيديو');
-            if (!file.type.startsWith('video/')) throw new Error('الملف المختار ليس فيديو');
-
-            const progressEl = document.getElementById('videoUploadProgress');
-            addBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع...';
-            showMessage('addVideoMessage', 'جاري رفع الفيديو إلى Boomstream...', 'info');
-
-            const result = await uploadToBoomstreamTUS(file, title, (percent) => {
-                if (progressEl) progressEl.textContent = `نسبة الرفع: ${percent}%`;
-                addBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${percent}%`;
-            });
+        } else { // Boomstream
+            const mediaCode = document.getElementById('uploadedBoomstreamCode')?.value.trim();
+            if (!mediaCode) {
+                throw new Error('يرجى اختيار ورفع الفيديو داخل إطار Boomstream أولاً والانتظار حتى يكتمل الرفع');
+            }
 
             videoData = {
                 ...videoData,
-                url: result.uploadUrl,
-                videoId: result.uploadId,
+                url: `https://boomstream.com{mediaCode}`,
+                videoId: mediaCode,
                 platform: 'boomstream',
                 thumbnail: 'https://placehold.co',
                 resourceType: 'video'
@@ -4583,10 +4557,10 @@ async function addVideo() {
         const videoRef = database.ref('videos').push();
         await videoRef.set(videoData);
 
-        showMessage('addVideoMessage', 'تم رفع وإضافة الفيديو بنجاح!', 'success');
+        showMessage('addVideoMessage', 'تم إضافة الفيديو بنجاح!', 'success');
         setTimeout(() => {
-            const progressEl = document.getElementById('videoUploadProgress');
-            if (progressEl) progressEl.textContent = '';
+            const hidden = document.getElementById('uploadedBoomstreamCode');
+            if (hidden) hidden.value = '';
             closeAddVideoModal();
             loadVideos();
         }, 1500);
@@ -4600,6 +4574,8 @@ async function addVideo() {
     }
 }
 
+
+       
 
         function deleteVideo(videoId) {
             const video = videos.find(v => v.id === videoId);
@@ -6785,6 +6761,34 @@ function clearWatchLater() {
             console.error('خطأ في مسح القائمة:', error);
             showGlobalMessage('تعذر مسح القائمة', 'error');
         });
+}
+function uploadToBoomstreamTUS(file, title, onProgress) {
+    return new Promise((resolve, reject) => {
+        const upload = new tus.Upload(file, {
+            endpoint: 'https://tus.boomstream.com/tus?code=gkeTof3U',
+            retryDelays: [0, 3000, 5000, 10000],
+            metadata: {
+                filename: file.name,
+                filetype: file.type,
+                title: title
+            },
+            onError: function (error) {
+                console.error('❌ خطأ TUS:', error);
+                reject(new Error('فشل رفع الفيديو إلى Boomstream: ' + error.message));
+            },
+            onProgress: function (bytesUploaded, bytesTotal) {
+                const percentage = ((bytesUploaded / bytesTotal) * 100).toFixed(1);
+                if (onProgress) onProgress(percentage);
+            },
+            onSuccess: function () {
+                console.log('✅ اكتمل الرفع إلى Boomstream:', upload.url);
+                const uploadId = upload.url.split('/').pop().split('?')[0];
+                resolve({ uploadUrl: upload.url, uploadId });
+            }
+        });
+
+        upload.start();
+    });
 }
 
   
