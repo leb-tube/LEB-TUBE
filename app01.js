@@ -226,7 +226,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     if (!card) return;
     card.querySelectorAll('video.hover-preview-frame').forEach((v) => {
       v.pause();
-      v.muted = true;
+      v.muted = false;
       v.removeAttribute('src');
       v.load();
     });
