@@ -5867,7 +5867,6 @@ async function toggleDislike() {
     dislikeBtn.querySelector('i').className = alreadyDisliked ? 'far fa-thumbs-down' : 'fas fa-thumbs-down';
 }
 // قسم الماوس //
-// دالة موحدة لبدء المعاينة على أي بطاقة (تُستخدم للماوس وللهاتف معاً)
 function startCardPreview(card, delay = 10) {
     if (!card || card === activePreviewCard) return;
 
@@ -5886,19 +5885,38 @@ function startCardPreview(card, delay = 10) {
 
         const img = thumbBox.querySelector('img');
         const imgSrc = img ? img.src : '';
-        const ytMatch = imgSrc.match(/\/vi\/([^\/]+)\//);
-        let ytId = ytMatch ? ytMatch[1] : null;
+        const cardId = card.getAttribute('data-video-id');
+
+        let ytId = null;
         let videoUrl = '';
 
-        const cardId = card.getAttribute('data-video-id');
-        if (!ytId && typeof videos !== 'undefined' && Array.isArray(videos)) {
-            const found = cardId
+        // 1. البحث في مصفوفة videos لمعرفة نوع الفيديو الحقيقي
+        let foundVideo = null;
+        if (typeof videos !== 'undefined' && Array.isArray(videos)) {
+            foundVideo = cardId
                 ? videos.find(v => v.id === cardId)
                 : videos.find(v => v.thumbnail === imgSrc);
-            if (found) {
-                ytId = found.videoId || '';
-                videoUrl = found.url || '';
+        }
+
+        if (foundVideo) {
+            const url = foundVideo.url || foundVideo.videoUrl || '';
+            const isYouTube = foundVideo.platform === 'youtube' ||
+                              url.includes('youtube.com') ||
+                              url.includes('youtu.be');
+
+            if (isYouTube) {
+                ytId = foundVideo.videoId || (url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop().split('?')[0]);
+            } else {
+                // فيديو Cloudinary أو ملف مباشر: تجاهل videoId واستخدم الرابط المباشر
+                videoUrl = url;
+                if (videoUrl.includes('cloudinary.com')) {
+                    videoUrl = videoUrl.replace(/\.(jpg|jpeg|png|webp)$/i, '.mp4');
+                }
             }
+        } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
+            // خطة احتياطية ليوتيوب فقط إذا كانت الصورة من سيرفرات يوتيوب
+            const ytMatch = imgSrc.match(/\/vi\/([^\/]+)\//);
+            if (ytMatch) ytId = ytMatch[1];
         }
 
         if ((ytId || videoUrl) && !thumbBox.querySelector('.hover-preview-frame')) {
@@ -5917,13 +5935,16 @@ function startCardPreview(card, delay = 10) {
                     frame.addEventListener('load', showFrameAndSync, { once: true });
                     setTimeout(showFrameAndSync, 1200);
                 } else {
+                    // تشغيل فيديو Cloudinary المباشر وإظهاره فور بدء الإطارات
                     frame.addEventListener('playing', () => frame.classList.add('is-ready'), { once: true });
+                    frame.play().catch(() => {});
                     syncFrameAudio(frame, isPreviewMuted);
                 }
             }
         }
     }, delay);
 }
+
 
 // 1. للكمبيوتر (أجهزة الماوس)
 document.addEventListener('mouseover', (e) => {
