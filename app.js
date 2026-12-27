@@ -1376,6 +1376,26 @@ function createVideoCard(video) {
 
     return videoCard;
 }
+function autoFillMissingDurations() {
+  document.querySelectorAll('.video-card, .suggested-video').forEach((card) => {
+    const durationEl = card.querySelector('.video-duration');
+    if (!durationEl || durationEl.textContent.trim() !== '--:--') return;
+
+    const cardId = card.getAttribute('data-video-id');
+    const videoObj = Array.isArray(videos) ? videos.find((v) => v.id === cardId) : null;
+    if (!videoObj) return;
+
+    const url = videoObj.url || videoObj.videoUrl || '';
+    if (url.includes('cloudinary.com')) {
+      const mp4Url = url.replace(/\.(jpg|jpeg|png|webp|gif)$/i, '.mp4');
+      fetchCloudinaryDuration(mp4Url, (formatted) => {
+        durationEl.textContent = formatted;
+        videoObj.duration = formatted; // حفظها في الكائن
+      });
+    }
+  });
+}
+
 function stopAndRemovePreview(card) {
     if (!card) return;
     card.querySelectorAll('video.hover-preview-frame').forEach(v => {
