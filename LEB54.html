@@ -4521,11 +4521,14 @@ attachHoverPreview(videoCard, '.video-thumbnail', video);
             addBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع...';
             showMessage('addVideoMessage', 'جاري رفع الفيديو إلى Cloudinary...', 'info');
 
-            const result = await uploadToCloudinary(file, (percent) => {
-                if (progressEl) progressEl.textContent = `نسبة الرفع: ${percent}%`;
-                addBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${percent}%`;
-            });
-
+           const result = await uploadToCloudinary(
+    file,
+    'video',
+    (percent) => {
+        if (progressEl) progressEl.textContent = `نسبة الرفع: ${percent}%`;
+        addBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${percent}%`;
+    }
+);
             const durationText = result.duration
                 ? `${Math.floor(result.duration / 60)}:${String(Math.floor(result.duration % 60)).padStart(2, '0')}`
                 : '--:--';
@@ -5248,39 +5251,67 @@ async function loginUser() {
         }
 
 
-        /**
-         * رفع ملف (صورة أو فيديو) إلى Cloudinary
-         * @param {File} file - الملف المُراد رفعه
-         * @param {'image'|'video'} resourceType - نوع المورد
-         * @returns {Promise<string>} - secure_url للملف المرفوع
-         */
-        async function uploadToCloudinary(file, resourceType = 'image') {
-            if (!file) throw new Error('لم يتم اختيار ملف');
+       async function uploadToCloudinary(file, resourceType = 'video', onProgress = null) {
+    if (!file) throw new Error('لم يتم اختيار ملف');
+    if (resourceType === 'video' && !file.type.startsWith('video/')) {
+        throw new Error('الملف المختار ليس فيديو');
+    }
 
-            const endpoint = resourceType === 'video' ? CLOUDINARY_VIDEO_URL : CLOUDINARY_IMAGE_URL;
-           const formData = new FormData();
-formData.append('file', file);
-const preset = resourceType === 'video' ? CLOUDINARY_VIDEO_PRESET : CLOUDINARY_IMAGE_PRESET;
-formData.append('upload_preset', preset);
+    const endpoint = resourceType === 'video' ? CLOUDINARY_VIDEO_URL : CLOUDINARY_IMAGE_URL;
+    const preset = resourceType === 'video' ? CLOUDINARY_VIDEO_PRESET : CLOUDINARY_IMAGE_PRESET;
 
-            const response = await fetch(endpoint, {
-                method: 'POST',
-                body: formData
-            });
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', preset);
 
-            if (!response.ok) {
-                const errText = await response.text();
-                console.error('❌ Cloudinary upload error:', errText);
-                throw new Error(`فشل الرفع إلى Cloudinary (${response.status})`);
+    // استخدم XHR لدعم onProgress
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', endpoint, true);
+
+        xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable && typeof onProgress === 'function') {
+                onProgress(((event.loaded / event.total) * 100).toFixed(1));
             }
+        };
 
-            const data = await response.json();
-            if (!data.secure_url) {
-                throw new Error('لم يتم استلام رابط من Cloudinary');
+        xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                    const data = JSON.parse(xhr.responseText);
+                    if (!data.secure_url) {
+                        reject(new Error('لم يتم استلام رابط من Cloudinary'));
+                        return;
+                    }
+                    const thumbnail = resourceType === 'video'
+                        ? data.secure_url
+                            .replace('/video/upload/', '/video/upload/so_2,w_640,h_360,c_fill/')
+                            .replace(/\.(mp4|webm|mov|avi|mkv)$/i, '.jpg')
+                        : data.secure_url;
+
+                    resolve({
+                        secureUrl: data.secure_url,
+                        publicId: data.public_id,
+                        duration: data.duration || 0,
+                        thumbnail
+                    });
+                } catch (e) {
+                    reject(new Error('تعذر تحليل استجابة Cloudinary'));
+                }
+            } else {
+                let msg = `فشل الرفع إلى Cloudinary (${xhr.status})`;
+                try {
+                    const err = JSON.parse(xhr.responseText);
+                    if (err?.error?.message) msg = err.error.message;
+                } catch (_) {}
+                reject(new Error(msg));
             }
-            return data.secure_url;
-        }
+        };
 
+        xhr.onerror = () => reject(new Error('انقطع الاتصال أثناء رفع الفيديو'));
+        xhr.send(formData);
+    });
+}
         function loadLocalAvatar() {
             if (!currentUser) return;
 
