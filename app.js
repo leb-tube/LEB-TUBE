@@ -269,10 +269,10 @@ function startCardPreview(card, delay = 10) {
                     ? normalizeCloudinaryUrl(url)
                     : url.replace(/\.(jpg|jpeg|png|webp)$/i, '.mp4').replace('/upload/', '/upload/q_auto:low,w_480/');
             }
-        } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
-            const ytMatch = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
-            if (ytMatch) ytId = ytMatch[1];
-        }
+         } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
+                const ytMatch = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
+                if (ytMatch) ytId = ytMatch[1];
+            }
 
         const videoKey = ytId || videoUrl;
         if (!videoKey || thumbBox.querySelector('.hover-preview-frame')) return;
