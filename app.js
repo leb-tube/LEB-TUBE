@@ -1024,6 +1024,12 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
         }
 
 function playVideo(videoId, fastMode = false) {
+  clearTimeout(previewDelayTimer);
+if (activePreviewCard) {
+    stopAndRemovePreview(activePreviewCard);
+    activePreviewCard = null;
+}
+
     const video = videos.find(v => v.id === videoId);
     if (!video) return;
 
@@ -1373,6 +1379,7 @@ function stopAndRemovePreview(card) {
     });
     card.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
 }
+
 
 
 
@@ -3173,10 +3180,10 @@ function startCardPreview(card, delay = 10) {
     if (!card || card === activePreviewCard) return;
 
     clearTimeout(previewDelayTimer);
-    if (activePreviewCard) {
-        stopAndRemovePreview(activePreviewCard); // <-- هكذا بشكل مباشر وصحيح
-        activePreviewCard = null;
-    }
+if (activePreviewCard) {
+    stopAndRemovePreview(activePreviewCard);
+    activePreviewCard = null;
+}
 
     activePreviewCard = card;
     const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
