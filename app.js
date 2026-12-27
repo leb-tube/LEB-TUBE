@@ -319,9 +319,11 @@ function syncFrameAudio(frame, shouldMute) {
     }
 
     // ---- حفظ التقدم عند مغادرة البطاقة ----
-    document.addEventListener('mouseout', (e) => {
+      document.addEventListener('mouseout', (e) => {
         const prev = getActivePreviewCard();
-        if (prev) {
+        if (!prev) return;
+        if (!prev.contains(e.relatedTarget)) {
+            clearTimeout(getPreviewDelayTimer());
             saveCurrentPreviewProgress();
             prev.querySelectorAll('video.hover-preview-frame').forEach(v => {
                 v.pause();
@@ -333,7 +335,7 @@ function syncFrameAudio(frame, shouldMute) {
             setActivePreviewCard(null);
         }
     });
- 
+
 // 2. مستمع عام لتمرير الماوس (نسخة سريعة بدون شاشة سوداء)
 let activePreviewCard = null;
 let previewDelayTimer = null;
