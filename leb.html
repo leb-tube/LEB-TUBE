@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -9,8 +9,6 @@
     <link rel="preconnect" href="https://youtube.com">
 <link rel="preconnect" href="https://ytimg.com">
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-
 
  <style>
  
@@ -2383,21 +2381,22 @@ function showPage(pageId) {
                 </div>
             </div>
 
-<div id="cloudinarySourceSection" style="display:none;">
-    <div class="form-group">
-        <label for="videoFileInput">اختر ملف الفيديو من جهازك:</label>
-        <input type="file" id="videoFileInput" accept="video/*" onchange="previewVideoFile(this)">
-        <small id="videoFileInfo" style="color:#aaa; display:block; margin-top:6px;"></small>
-        <div id="videoUploadProgress" style="margin-top:8px; color:#4caf50; font-weight:bold;"></div>
-    </div>
-</div>
 
- 
+            <div id="cloudinarySourceSection" style="display:none;">
+                <div class="form-group">
+                    <label for="videoFileInput">اختر ملف الفيديو:</label>
+                    <input type="file" id="videoFileInput" accept="video/*" onchange="previewVideoFile(this)">
+                    <small id="videoFileInfo" style="color:#aaa; display:block; margin-top:6px;"></small>
+                    <div id="videoUploadProgress" style="margin-top:8px;"></div>
+                </div>
+            </div>
 
             <div class="form-group">
                 <label for="videoTitle">عنوان الفيديو:</label>
                 <input type="text" id="videoTitle" placeholder="أدخل عنوان الفيديو">
             </div>
+         
+         
 
             <div class="form-group">
                 <label for="videoDescription">وصف الفيديو:</label>
@@ -2929,7 +2928,11 @@ function showPage(pageId) {
         const auth = firebase.auth();
         const storage = firebase.storage();
 
-  
+  const CLOUDINARY_CLOUD_NAME = "nnag6nrm";
+const CLOUDINARY_IMAGE_PRESET = "lebbook_video";
+const CLOUDINARY_VIDEO_PRESET = "vedio-Upload";
+const CLOUDINARY_IMAGE_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`;
+const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/video/upload`;
         let videos = [];
         let currentUser = null;
         let selectedAvatarFile = null;
@@ -2978,34 +2981,8 @@ function showPage(pageId) {
             document.getElementById('youtubeSourceSection').style.display = source === 'youtube' ? 'block' : 'none';
             document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
         }
-
-
-window.addEventListener('message', function (event) {
-    if (!ALLOWED_ORIGINS.has(event.origin)) return;
-
-    let data = event.data;
-    if (typeof data === 'string') {
-        try { data = JSON.parse(data); } catch { return; }
-    }
-    if (!data || typeof data !== 'object') return;
-
-    const rawCode = data.code ?? data.Code ?? data.media?.code;
-    const mediaCode = rawCode != null ? String(rawCode) : '';
-    if (!/^[A-Za-z0-9_-]{6,64}$/.test(mediaCode)) return;
-
-    const hidden = document.getElementById('uploadedBoomstreamCode');
-    if (hidden) hidden.value = mediaCode;
-
-    showMessage('addVideoMessage',
-        'تم رفع الفيديو إلى Boomstream بنجاح! اضغط على إضافة لحفظه.',
-        'success');
-
-    const addBtn = document.querySelector('#addVideoModal .btn-primary');
-    if (addBtn) addBtn.disabled = false;
-});
-
 // متغير لحفظ تفضيل المستخدم للصوت (يُقرأ من localStorage ليبقى محفوظاً)
-let isPreviewMuted = localStorage.getItem('previewMuted') !== 'false';
+ let isPreviewMuted = true;
 
 // دالة مساعدة لإرسال أوامر الصوت ليوتيوب بأمان
 function syncFrameAudio(frame, shouldMute) {
@@ -3043,39 +3020,253 @@ function syncFrameAudio(frame, shouldMute) {
         }
     }
 }
+/* ============================================================
+   معاينة الفيديو عند المرور + حفظ آخر ثانية (نسخة موحّدة)
+   ⚠️ هذا الملف يستبدل الملف القديم — لا تحمّل الاثنين معاً
+   ============================================================ */
 
-// 1. توليد مشغل المعاينة
-function buildPreviewHtml(ytId, videoUrl) {
-    const iconClass = isPreviewMuted ? 'fa-volume-mute' : 'fa-volume-up';
+(function () {
+    'use strict';
 
-    if (ytId) {
-        const origin = encodeURIComponent(window.location.origin);
-        // ملاحظة مهمة: نبدأ بـ mute=1 دائماً لضمان السماح بالتشغيل التلقائي
-        const params = `?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${ytId}&enablejsapi=1&origin=${origin}`;
+    // ---- حالة داخلية (لا تتعارض مع أي شيء خارجي) ----
+    const previewProgressMap = {};
+    let previewStartTime = 0;
+    let activeVideoKey = null;
 
-        return `
-            <iframe class="hover-preview-frame"
-                src="https://www.youtube.com/embed/${ytId}${params}"
-                frameborder="0"
-                allow="autoplay; encrypted-media"
-                allowfullscreen>
-            </iframe>
-            <button type="button" class="preview-mute-btn" title="تشغيل/كتم الصوت">
-                <i class="fas ${iconClass}"></i>
-            </button>
-        `;
+    // ---- دوال مساعدة ----
+
+    function extractYouTubeId(input) {
+        if (!input || typeof input !== 'string') return null;
+        const s = input.trim();
+        if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+        try {
+            const u = new URL(s);
+            if (u.hostname === 'youtu.be') {
+                const id = u.pathname.slice(1).split('/')[0];
+                return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+            }
+            const v = u.searchParams.get('v');
+            if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+            const m = u.pathname.match(/\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{11})/);
+            if (m) return m[1];
+        } catch (_) {
+            const m = s.match(/(?:v=|\/)([A-Za-z0-9_-]{11})(?:[&?/]|$)/);
+            if (m) return m[1];
+        }
+        return null;
     }
-    if (videoUrl) {
-        return `
-            <video class="hover-preview-frame" src="${videoUrl}" muted loop playsinline autoplay></video>
-            <button type="button" class="preview-mute-btn" title="تشغيل/كتم الصوت">
-                <i class="fas ${iconClass}"></i>
-            </button>
-        `;
-    }
-    return '';
-}
 
+    function normalizeCloudinaryUrl(url) {
+        if (!url || !url.includes('cloudinary.com')) return url;
+        const qIndex = url.indexOf('?');
+        const base = qIndex === -1 ? url : url.slice(0, qIndex);
+        const query = qIndex === -1 ? '' : url.slice(qIndex);
+        let fixed = base.replace(/\.(jpg|jpeg|png|webp|gif)$/i, '.mp4');
+        if (!/\/upload\/[^/]*q_auto/.test(fixed)) {
+            fixed = fixed.replace('/upload/', '/upload/q_auto:low,w_480/');
+        }
+        return fixed + query;
+    }
+
+    function escapeAttr(s) {
+        return String(s)
+            .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function saveCurrentPreviewProgress() {
+        if (activeVideoKey && previewStartTime > 0) {
+            const elapsedSeconds = Math.floor((Date.now() - previewStartTime) / 1000);
+            if (elapsedSeconds > 0) {
+                previewProgressMap[activeVideoKey] =
+                    (previewProgressMap[activeVideoKey] || 0) + elapsedSeconds;
+            }
+        }
+        previewStartTime = 0;
+        activeVideoKey = null;
+    }
+
+    function buildPreviewHtml(ytId, videoUrl, startTime = 0) {
+        const iconClass = isPreviewMuted ? 'fa-volume-mute' : 'fa-volume-up';
+
+        if (ytId) {
+            const origin = encodeURIComponent(window.location.origin);
+            const startParam = startTime > 0 ? `&start=${startTime}` : '';
+            const params =
+                `?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0` +
+                `&playsinline=1&loop=1&playlist=${ytId}` +
+                `${startParam}&enablejsapi=1&origin=${origin}`;
+            return `
+                <iframe class="hover-preview-frame"
+                    src="https://www.youtube.com/embed/${ytId}${params}"
+                    frameborder="0"
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    allowfullscreen>
+                </iframe>
+                <button type="button" class="preview-mute-btn" title="تشغيل/كتم الصوت">
+                    <i class="fas ${iconClass}"></i>
+                </button>`;
+        }
+
+        if (videoUrl) {
+            return `
+                <video class="hover-preview-frame"
+                    src="${escapeAttr(videoUrl)}"
+                    muted loop playsinline autoplay preload="auto"></video>
+                <button type="button" class="preview-mute-btn" title="تشغيل/كتم الصوت">
+                    <i class="fas ${iconClass}"></i>
+                </button>`;
+        }
+        return '';
+    }
+
+    // ---- دوال مشتركة مع الملف الآخر (activePreviewCard, previewDelayTimer,
+    //      isPreviewMuted) — تُقرأ من النطاق العام إن وُجدت، وإلا نُنشئها ----
+    function getActivePreviewCard() {
+        return (typeof window.activePreviewCard !== 'undefined')
+            ? window.activePreviewCard : null;
+    }
+    function setActivePreviewCard(v) {
+        if (typeof window !== 'undefined') window.activePreviewCard = v;
+    }
+    function getPreviewDelayTimer() {
+        return (typeof window.previewDelayTimer !== 'undefined')
+            ? window.previewDelayTimer : null;
+    }
+    function setPreviewDelayTimer(v) {
+        if (typeof window !== 'undefined') window.previewDelayTimer = v;
+    }
+    function getIsPreviewMuted() {
+        return (typeof window.isPreviewMuted !== 'undefined')
+            ? window.isPreviewMuted : false;
+    }
+
+    // ---- بدء المعاينة ----
+    function startCardPreview(card, delay = 10) {
+        if (!card || card === getActivePreviewCard()) return;
+
+        clearTimeout(getPreviewDelayTimer());
+
+        const prev = getActivePreviewCard();
+        if (prev) {
+            saveCurrentPreviewProgress();
+            prev.querySelectorAll('.hover-preview-frame, .preview-mute-btn')
+                .forEach(el => el.remove());
+            setActivePreviewCard(null);
+        }
+
+        setActivePreviewCard(card);
+        const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
+        if (!thumbBox) return;
+
+        const timer = setTimeout(() => {
+            if (getActivePreviewCard() !== card) return;
+
+            const img = thumbBox.querySelector('img');
+            const imgSrc = img ? img.src : '';
+            const cardId = card.getAttribute('data-video-id');
+
+            let ytId = null;
+            let videoUrl = '';
+
+            let foundVideo = null;
+            if (typeof videos !== 'undefined' && Array.isArray(videos)) {
+                foundVideo = cardId
+                    ? videos.find(v => v.id === cardId)
+                    : videos.find(v => v.thumbnail === imgSrc);
+            }
+
+            if (foundVideo) {
+                const url = foundVideo.url || foundVideo.videoUrl || '';
+                const isYouTube =
+                    foundVideo.platform === 'youtube' ||
+                    url.includes('youtube.com') || url.includes('youtu.be');
+                if (isYouTube) {
+                    ytId = extractYouTubeId(foundVideo.videoId) || extractYouTubeId(url);
+                } else {
+                    videoUrl = normalizeCloudinaryUrl(url);
+                }
+            } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
+                const ytMatch = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
+                if (ytMatch) ytId = ytMatch[1];
+            }
+
+            const videoKey = ytId || videoUrl;
+            if (!videoKey || thumbBox.querySelector('.hover-preview-frame')) return;
+
+            const savedSeconds = previewProgressMap[videoKey] || 0;
+            activeVideoKey = videoKey;
+            previewStartTime = Date.now();
+
+            thumbBox.insertAdjacentHTML('beforeend',
+                buildPreviewHtml(ytId, videoUrl, savedSeconds));
+
+            const frame = thumbBox.querySelector('.hover-preview-frame');
+            if (!frame) return;
+
+            if (frame.tagName === 'IFRAME') {
+                const reveal = () => {
+                    setTimeout(() => frame.classList.add('is-ready'), 350);
+                    setTimeout(() => {
+                        if (typeof window.syncFrameAudio === 'function') {
+                            window.syncFrameAudio(frame, getIsPreviewMuted());
+                        }
+                    }, 800);
+                };
+                frame.addEventListener('load', reveal, { once: true });
+                setTimeout(reveal, 1200);
+            } else {
+                frame.addEventListener('loadedmetadata', () => {
+                    if (savedSeconds > 0 && savedSeconds < frame.duration) {
+                        frame.currentTime = savedSeconds;
+                    }
+                }, { once: true });
+
+                frame.addEventListener('timeupdate', () => {
+                    if (activeVideoKey === videoKey) {
+                        previewProgressMap[videoKey] = Math.floor(frame.currentTime);
+                        previewStartTime = 0;
+                    }
+                });
+
+                frame.muted = true;
+                frame.addEventListener('playing', () => {
+                    frame.classList.add('is-ready');
+                    if (!getIsPreviewMuted()) {
+                        frame.muted = false;
+                        frame.volume = 1;
+                    }
+                }, { once: true });
+
+                frame.play().catch(() => {
+                    frame.muted = true;
+                    frame.play().catch(() => {});
+                });
+            }
+        }, delay);
+
+        setPreviewDelayTimer(timer);
+    }
+
+    // ---- حفظ التقدم عند مغادرة البطاقة ----
+    document.addEventListener('mouseout', (e) => {
+        const prev = getActivePreviewCard();
+        if (!prev) return;
+        if (!prev.contains(e.relatedTarget)) {
+            clearTimeout(getPreviewDelayTimer());
+            saveCurrentPreviewProgress();
+            prev.querySelectorAll('.hover-preview-frame, .preview-mute-btn')
+                .forEach(el => el.remove());
+            setActivePreviewCard(null);
+        }
+    });
+
+    // ---- تصدير الدوال للنطاق العام حتى يعمل الملف الآخر معها ----
+    window.startCardPreview = startCardPreview;
+    window.saveCurrentPreviewProgress = saveCurrentPreviewProgress;
+    window.buildPreviewHtml = buildPreviewHtml;
+})();
 // 2. مستمع عام لتمرير الماوس (نسخة سريعة بدون شاشة سوداء)
 let activePreviewCard = null;
 let previewDelayTimer = null;
@@ -3090,9 +3281,6 @@ document.addEventListener('mouseover', (e) => {
         activePreviewCard = null;
     }
 
-    activePreviewCard = card;
-    const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
-    if (!thumbBox) return;
 
     // تقليل الانتظار إلى 100ms فقط لاستجابة شبه فورية
     previewDelayTimer = setTimeout(() => {
@@ -3160,7 +3348,7 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
 
     isPreviewMuted = !isPreviewMuted;
-    localStorage.setItem('previewMuted', String(isPreviewMuted));
+    
 
     document.querySelectorAll('.preview-mute-btn').forEach(btn => {
         btn.innerHTML = isPreviewMuted
@@ -3766,7 +3954,7 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                 });
         }
 
-        function playVideo(videoId, fastMode = false) {
+ function playVideo(videoId, fastMode = false) {
             const video = videos.find(v => v.id === videoId);
             if (!video) return;
 
@@ -3845,7 +4033,6 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                 if (videoContent) videoContent.scrollTop = 0;
             }
         }
-
         function getVideoEmbedUrl(video) {
     if (!video) return '';
     if (video.platform === 'youtube' && video.videoId) {
@@ -4471,9 +4658,8 @@ attachHoverPreview(videoCard, '.video-thumbnail', video);
             document.getElementById('videoTitle').value = '';
             document.getElementById('videoDescription').value = '';
         }
-  
 
-async function addVideo() {
+        async function addVideo() {
     // 1) التحقق من تسجيل الدخول
     if (typeof currentUser === 'undefined' || !currentUser) {
         showMessage('addVideoMessage', 'يجب تسجيل الدخول لإضافة فيديو', 'error');
@@ -4545,11 +4731,14 @@ async function addVideo() {
             addBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع...';
             showMessage('addVideoMessage', 'جاري رفع الفيديو إلى Cloudinary...', 'info');
 
-            const result = await uploadToCloudinary(file, (percent) => {
-                if (progressEl) progressEl.textContent = `نسبة الرفع: ${percent}%`;
-                addBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${percent}%`;
-            });
-
+           const result = await uploadToCloudinary(
+    file,
+    'video',
+    (percent) => {
+        if (progressEl) progressEl.textContent = `نسبة الرفع: ${percent}%`;
+        addBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${percent}%`;
+    }
+);
             const durationText = result.duration
                 ? `${Math.floor(result.duration / 60)}:${String(Math.floor(result.duration % 60)).padStart(2, '0')}`
                 : '--:--';
@@ -5272,39 +5461,67 @@ async function loginUser() {
         }
 
 
-        /**
-         * رفع ملف (صورة أو فيديو) إلى Cloudinary
-         * @param {File} file - الملف المُراد رفعه
-         * @param {'image'|'video'} resourceType - نوع المورد
-         * @returns {Promise<string>} - secure_url للملف المرفوع
-         */
-        async function uploadToCloudinary(file, resourceType = 'image') {
-            if (!file) throw new Error('لم يتم اختيار ملف');
+       async function uploadToCloudinary(file, resourceType = 'video', onProgress = null) {
+    if (!file) throw new Error('لم يتم اختيار ملف');
+    if (resourceType === 'video' && !file.type.startsWith('video/')) {
+        throw new Error('الملف المختار ليس فيديو');
+    }
 
-            const endpoint = resourceType === 'video' ? CLOUDINARY_VIDEO_URL : CLOUDINARY_IMAGE_URL;
-           const formData = new FormData();
-formData.append('file', file);
-const preset = resourceType === 'video' ? CLOUDINARY_VIDEO_PRESET : CLOUDINARY_IMAGE_PRESET;
-formData.append('upload_preset', preset);
+    const endpoint = resourceType === 'video' ? CLOUDINARY_VIDEO_URL : CLOUDINARY_IMAGE_URL;
+    const preset = resourceType === 'video' ? CLOUDINARY_VIDEO_PRESET : CLOUDINARY_IMAGE_PRESET;
 
-            const response = await fetch(endpoint, {
-                method: 'POST',
-                body: formData
-            });
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', preset);
 
-            if (!response.ok) {
-                const errText = await response.text();
-                console.error('❌ Cloudinary upload error:', errText);
-                throw new Error(`فشل الرفع إلى Cloudinary (${response.status})`);
+    // استخدم XHR لدعم onProgress
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', endpoint, true);
+
+        xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable && typeof onProgress === 'function') {
+                onProgress(((event.loaded / event.total) * 100).toFixed(1));
             }
+        };
 
-            const data = await response.json();
-            if (!data.secure_url) {
-                throw new Error('لم يتم استلام رابط من Cloudinary');
+        xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                    const data = JSON.parse(xhr.responseText);
+                    if (!data.secure_url) {
+                        reject(new Error('لم يتم استلام رابط من Cloudinary'));
+                        return;
+                    }
+                    const thumbnail = resourceType === 'video'
+                        ? data.secure_url
+                            .replace('/video/upload/', '/video/upload/so_2,w_640,h_360,c_fill/')
+                            .replace(/\.(mp4|webm|mov|avi|mkv)$/i, '.jpg')
+                        : data.secure_url;
+
+                    resolve({
+                        secureUrl: data.secure_url,
+                        publicId: data.public_id,
+                        duration: data.duration || 0,
+                        thumbnail
+                    });
+                } catch (e) {
+                    reject(new Error('تعذر تحليل استجابة Cloudinary'));
+                }
+            } else {
+                let msg = `فشل الرفع إلى Cloudinary (${xhr.status})`;
+                try {
+                    const err = JSON.parse(xhr.responseText);
+                    if (err?.error?.message) msg = err.error.message;
+                } catch (_) {}
+                reject(new Error(msg));
             }
-            return data.secure_url;
-        }
+        };
 
+        xhr.onerror = () => reject(new Error('انقطع الاتصال أثناء رفع الفيديو'));
+        xhr.send(formData);
+    });
+}
         function loadLocalAvatar() {
             if (!currentUser) return;
 
@@ -5861,7 +6078,6 @@ async function toggleDislike() {
     dislikeBtn.querySelector('i').className = alreadyDisliked ? 'far fa-thumbs-down' : 'fas fa-thumbs-down';
 }
 // قسم الماوس //
-// دالة موحدة لبدء المعاينة على أي بطاقة (تُستخدم للماوس وللهاتف معاً)
 function startCardPreview(card, delay = 10) {
     if (!card || card === activePreviewCard) return;
 
@@ -5880,19 +6096,42 @@ function startCardPreview(card, delay = 10) {
 
         const img = thumbBox.querySelector('img');
         const imgSrc = img ? img.src : '';
-        const ytMatch = imgSrc.match(/\/vi\/([^\/]+)\//);
-        let ytId = ytMatch ? ytMatch[1] : null;
+        const cardId = card.getAttribute('data-video-id');
+
+        let ytId = null;
         let videoUrl = '';
 
-        const cardId = card.getAttribute('data-video-id');
-        if (!ytId && typeof videos !== 'undefined' && Array.isArray(videos)) {
-            const found = cardId
+        // 1. البحث في مصفوفة videos لمعرفة نوع الفيديو الحقيقي
+        let foundVideo = null;
+        if (typeof videos !== 'undefined' && Array.isArray(videos)) {
+            foundVideo = cardId
                 ? videos.find(v => v.id === cardId)
                 : videos.find(v => v.thumbnail === imgSrc);
-            if (found) {
-                ytId = found.videoId || '';
-                videoUrl = found.url || '';
+        }
+
+        if (foundVideo) {
+            const url = foundVideo.url || foundVideo.videoUrl || '';
+            const isYouTube = foundVideo.platform === 'youtube' ||
+                              url.includes('youtube.com') ||
+                              url.includes('youtu.be');
+
+            if (isYouTube) {
+                ytId = foundVideo.videoId || (url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop().split('?')[0]);
+            } else {
+                // فيديو Cloudinary أو ملف مباشر: تجاهل videoId واستخدم الرابط المباشر
+                videoUrl = url;
+               // داخل startCardPreview عند تجهيز رابط Cloudinary
+if (videoUrl.includes('cloudinary.com')) {
+    videoUrl = videoUrl
+        .replace(/\.(jpg|jpeg|png|webp)$/i, '.mp4')
+        .replace('/upload/', '/upload/q_auto:low,w_480/');
+}
+
             }
+        } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
+            // خطة احتياطية ليوتيوب فقط إذا كانت الصورة من سيرفرات يوتيوب
+            const ytMatch = imgSrc.match(/\/vi\/([^\/]+)\//);
+            if (ytMatch) ytId = ytMatch[1];
         }
 
         if ((ytId || videoUrl) && !thumbBox.querySelector('.hover-preview-frame')) {
@@ -5911,13 +6150,16 @@ function startCardPreview(card, delay = 10) {
                     frame.addEventListener('load', showFrameAndSync, { once: true });
                     setTimeout(showFrameAndSync, 1200);
                 } else {
+                    // تشغيل فيديو Cloudinary المباشر وإظهاره فور بدء الإطارات
                     frame.addEventListener('playing', () => frame.classList.add('is-ready'), { once: true });
+                    frame.play().catch(() => {});
                     syncFrameAudio(frame, isPreviewMuted);
                 }
             }
         }
     }, delay);
 }
+
 
 // 1. للكمبيوتر (أجهزة الماوس)
 document.addEventListener('mouseover', (e) => {
@@ -6771,72 +7013,6 @@ function clearWatchLater() {
             console.error('خطأ في مسح القائمة:', error);
             showGlobalMessage('تعذر مسح القائمة', 'error');
         });
-}
-function ensureTusLoaded() {
-    if (window.tus) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = 'https://jsdelivr.net';
-        script.onload = () => resolve();
-        script.onerror = () => reject(new Error('تعذر تحميل مكتبة TUS، تحقق من الاتصال بالإنترنت'));
-        document.head.appendChild(script);
-    });
-}
-
- async function uploadToBoomstreamTUS(file, title, onProgress) {
-    const endpoint = 'https://boomstream.com';
-
-    const metadata = [
-        `filename ${btoa(unescape(encodeURIComponent(file.name)))}`,
-        `filetype ${btoa(file.type || 'video/mp4')}`,
-        `title ${btoa(unescape(encodeURIComponent(title)))}`
-    ].join(',');
-
-    const createRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-            'Tus-Resumable': '1.0.0',
-            'Upload-Length': String(file.size),
-            'Upload-Metadata': metadata
-        }
-    });
-
-    if (!createRes.ok) {
-        throw new Error(`فشل بدء الرفع (${createRes.status})`);
-    }
-
-    const uploadUrl = createRes.headers.get('Location');
-    if (!uploadUrl) {
-        throw new Error('لم يُرجع خادم Boomstream رابط الرفع');
-    }
-
-    return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('PATCH', uploadUrl, true);
-        xhr.setRequestHeader('Tus-Resumable', '1.0.0');
-        xhr.setRequestHeader('Upload-Offset', '0');
-        xhr.setRequestHeader('Content-Type', 'application/offset+octet-stream');
-
-        xhr.upload.onprogress = (event) => {
-            if (event.lengthComputable && onProgress) {
-                const percentage = ((event.loaded / event.total) * 100).toFixed(1);
-                onProgress(percentage);
-            }
-        };
-
-        xhr.onload = () => {
-            if (xhr.status >= 200 && xhr.status < 300) {
-                console.log('✅ اكتمل الرفع إلى Boomstream:', uploadUrl);
-                const uploadId = uploadUrl.split('/').pop().split('?')[0];
-                resolve({ uploadUrl, uploadId });
-            } else {
-                reject(new Error(`فشل رفع الملف (${xhr.status})`));
-            }
-        };
-
-        xhr.onerror = () => reject(new Error('انقطع الاتصال أثناء رفع الفيديو'));
-        xhr.send(file);
-    });
 }
 
   
