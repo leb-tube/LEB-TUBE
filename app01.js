@@ -1,4 +1,4 @@
- 
+
 
   const CLOUDINARY_CLOUD_NAME = "nnag6nrm";
 const CLOUDINARY_IMAGE_PRESET = "lebbook_video";
@@ -71,45 +71,74 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     { capture: true, once: true }
   );
 
-  // ---- 2. التحكم الفوري بالصوت دون تأخير يفقد إذن النقرة ----
+  // ---- 2. حالة المعاينة وتتبع الثواني ----
+  const previewProgressMap = {};
+  let previewStartTime = 0;
+  let activeVideoKey = null;
+  let activeIsIframe = false;
+
+  function getCurrentElapsedSeconds(videoKey) {
+    const base = previewProgressMap[videoKey] || 0;
+    if (activeVideoKey === videoKey && activeIsIframe && previewStartTime > 0) {
+      return base + Math.floor((Date.now() - previewStartTime) / 1000);
+    }
+    return base;
+  }
+
+  function saveCurrentPreviewProgress() {
+    if (activeVideoKey && activeIsIframe && previewStartTime > 0) {
+      const elapsedSeconds = Math.floor((Date.now() - previewStartTime) / 1000);
+      if (elapsedSeconds > 0) {
+        previewProgressMap[activeVideoKey] =
+          (previewProgressMap[activeVideoKey] || 0) + elapsedSeconds;
+      }
+    }
+    previewStartTime = 0;
+    activeVideoKey = null;
+    activeIsIframe = false;
+  }
+
+  // ---- 3. بناء رابط يوتيوب الكامل والصحيح (مع www) ----
+  function buildYouTubeEmbedUrl(ytId, isMuted, startSec = 0) {
+    const startParam = startSec > 0 ? '&start=' + Math.floor(startSec) : '';
+    const originParam =
+      location.origin && location.origin.startsWith('http')
+        ? '&origin=' + encodeURIComponent(location.origin)
+        : '';
+    const baseYt = ['https://www.youtube.com', 'embed', ytId].join('/');
+    return (
+      baseYt +
+      '?autoplay=1&mute=' +
+      (isMuted ? '1' : '0') +
+      '&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' +
+      originParam +
+      startParam
+    );
+  }
+
+  // ---- 4. مزامنة الصوت لـ YouTube Iframe و Cloudinary Video ----
   function syncFrameAudio(frame, shouldMute) {
     if (!frame) return;
 
     if (frame.tagName === 'IFRAME') {
-      const win = frame.contentWindow;
-      if (!win) return;
+      const ytId = frame.dataset.ytId || extractYouTubeId(frame.src);
+      if (!ytId) return;
 
-      const send = () => {
-        win.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
-        win.postMessage(
-          JSON.stringify({
-            event: 'command',
-            func: shouldMute ? 'mute' : 'unMute',
-            args: []
-          }),
-          '*'
-        );
-        if (!shouldMute) {
-          win.postMessage(
-            JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }),
-            '*'
-          );
-          win.postMessage(
-            JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
-            '*'
-          );
-        }
-      };
+      // حفظ التقدم الحالي قبل تحديث الإطار حتى يكمل من نفس الثانية
+      const currentSec = getCurrentElapsedSeconds(ytId);
+      if (activeVideoKey === ytId) {
+        previewProgressMap[ytId] = currentSec;
+        previewStartTime = Date.now();
+      }
 
-      send();
-      setTimeout(send, 250);
+      // تحديث الرابط مباشرة داخل نقرة المستخدم يضمن عمل الصوت في Chrome دون توقف
+      frame.src = buildYouTubeEmbedUrl(ytId, shouldMute, currentSec);
     } else if (frame.tagName === 'VIDEO') {
       if (shouldMute) {
         frame.muted = true;
         frame.setAttribute('muted', '');
         if (frame.paused) frame.play().catch(() => {});
       } else {
-        // إزالة سمة muted من DOM ومن الخاصية معاً ثم التشغيل فوراً
         frame.removeAttribute('muted');
         frame.muted = false;
         frame.volume = 1;
@@ -117,7 +146,6 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
         const p = frame.play();
         if (p && typeof p.catch === 'function') {
           p.catch(() => {
-            // إذا منع Chrome الصوت، نعيد الكتم فوراً ليستمر الفيديو بالعمل ولا يتوقف
             frame.muted = true;
             frame.setAttribute('muted', '');
             window.isPreviewMuted = true;
@@ -130,13 +158,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     }
   }
 
-  // ---- 3. حالة المعاينة وتتبع الثواني ----
-  const previewProgressMap = {};
-  let previewStartTime = 0;
-  let activeVideoKey = null;
-  let activeIsIframe = false;
-
-  // ---- 4. دوال مساعدة ----
+  // ---- 5. دوال استخراج المعرّفات ----
   function extractYouTubeId(input) {
     if (!input || typeof input !== 'string') return null;
     const s = input.trim();
@@ -170,21 +192,9 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     return fixed + query;
   }
 
-  function saveCurrentPreviewProgress() {
-    if (activeVideoKey && activeIsIframe && previewStartTime > 0) {
-      const elapsedSeconds = Math.floor((Date.now() - previewStartTime) / 1000);
-      if (elapsedSeconds > 0) {
-        previewProgressMap[activeVideoKey] =
-          (previewProgressMap[activeVideoKey] || 0) + elapsedSeconds;
-      }
-    }
-    previewStartTime = 0;
-    activeVideoKey = null;
-    activeIsIframe = false;
-  }
-
   function buildPreviewHtml(ytId, videoUrl, startSec = 0) {
     const isYt = Boolean(ytId);
+    // يوتيوب يبدأ دائماً صامتاً عند التمرير بالماوس حتى لا يحظره Chrome
     const startMuted = isYt ? true : window.isPreviewMuted || !hasEverInteracted;
     const muteIcon = startMuted ? 'fa-volume-mute' : 'fa-volume-up';
 
@@ -195,20 +205,9 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     `;
 
     if (ytId) {
-      const startParam = startSec > 0 ? '&start=' + startSec : '';
-      const originParam =
-        location.origin && location.origin.startsWith('http')
-          ? '&origin=' + encodeURIComponent(location.origin)
-          : '';
-      const baseYt = ['https://youtube.com', 'embed', ytId].join('/');
-      const ytEmbedSrc =
-        baseYt +
-        '?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' +
-        originParam +
-        startParam;
-
+      const ytEmbedSrc = buildYouTubeEmbedUrl(ytId, true, startSec);
       return `
-        <iframe class="hover-preview-frame" style="pointer-events:none;" src="${ytEmbedSrc}" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+        <iframe class="hover-preview-frame" data-yt-id="${ytId}" style="pointer-events:none;" src="${ytEmbedSrc}" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
         ${muteBtnHtml}
       `;
     }
@@ -234,7 +233,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     card.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach((el) => el.remove());
   }
 
-  // ---- 5. بدء المعاينة ----
+  // ---- 6. بدء المعاينة عند المرور بالماوس ----
   function startCardPreview(card, delay = 300) {
     if (!card || card === window.activePreviewCard) return;
 
@@ -352,7 +351,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     }, delay);
   }
 
-  // ---- 6. مستمعو الأحداث ----
+  // ---- 7. مستمعو الأحداث ----
   document.addEventListener('mouseover', (e) => {
     if (window.matchMedia('(hover: none)').matches) return;
     const card = e.target.closest('.video-card, .suggested-video');
@@ -400,7 +399,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
         return;
       }
 
-      // ب. النقر على البطاقة لفتح النافذة العائمة (المشغل الكبير) وإيقاف المعاينة
+      // ب. النقر على البطاقة لفتح النافذة العائمة وإيقاف المعاينة
       const card = e.target.closest('.video-card, .suggested-video');
       if (card) {
         clearTimeout(window.previewDelayTimer);
@@ -412,7 +411,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     true
   );
 
-  // ---- 7. تصدير الدوال والمتغيرات ----
+  // ---- 8. تصدير الدوال والمتغيرات ----
   window.previewProgressMap = previewProgressMap;
   window.syncFrameAudio = syncFrameAudio;
   window.stopAndRemovePreview = stopAndRemovePreview;
