@@ -1,0 +1,693 @@
+ <!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Permissions-Policy" content="autoplay=*, encrypted-media=*, accelerometer=*, gyroscope=*, picture-in-picture=*, clipboard-write=*">
+    <title>LEB-TUBE - منصة الفيديوهات العربية</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://youtube.com">
+<link rel="preconnect" href="https://ytimg.com">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+ <link rel="stylesheet" href="https://cloudflare.com">
+<link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+    <header class="main-header">
+        <div class="header-left">
+            <button class="icon-btn" onclick="toggleSidebar()">
+                <i class="fas fa-bars"></i>
+            </button>
+            <a href="#" class="logo" onclick="showPage('home-page')">
+                <i class="fab fa-youtube"></i>
+                <span>LEB-TUBE</span>
+            </a>
+        </div>
+
+        <div class="search-container">
+    <div class="search-box">
+        <input type="search" 
+               name="video_search_box" 
+               autocomplete="off" 
+               readonly 
+               onfocus="this.removeAttribute('readonly');" 
+               placeholder="البحث عن فيديوهات...">
+        <button type="button" class="search-btn">
+            <i class="fas fa-search"></i>
+        </button>
+    </div>
+</div>
+
+
+        <div class="header-nav">
+            <button class="icon-btn" onclick="showAddVideoModal()">
+                <i class="fas fa-video"></i>
+            </button>
+
+            <button class="icon-btn" onclick="toggleNotifications()">
+                <i class="fas fa-bell"></i>
+                <span class="notification-badge" id="notificationBadge" style="display: none;">0</span>
+            </button>
+
+            <div class="user-avatar" onclick="toggleUserDropdown()">
+                <i class="fas fa-user" id="headerAvatarIcon"></i>
+                <img id="headerAvatarImage" style="display: none;">
+            </div>
+
+            <div class="user-dropdown" id="userDropdown">
+                <div class="user-dropdown-item" id="loginDropdownBtn" onclick="showPage('login-page'); closeUserDropdown();">
+                    <i class="fas fa-sign-in-alt"></i>
+                    <span>تسجيل الدخول</span>
+                </div>
+                <div class="user-dropdown-item" id="registerDropdownBtn" onclick="showPage('register-page'); closeUserDropdown();">
+                    <i class="fas fa-user-plus"></i>
+                    <span>إنشاء حساب</span>
+                </div>
+                <div class="user-dropdown-item" id="profileDropdownBtn" style="display: none;" onclick="showProfile(); closeUserDropdown();">
+                    <i class="fas fa-user"></i>
+                    <span>الملف الشخصي</span>
+                </div>
+                <div class="user-dropdown-item" id="myVideosBtn" style="display: none;" onclick="showMyVideos(); closeUserDropdown();">
+                    <i class="fas fa-film"></i>
+                    <span>فيديوهاتي</span>
+                </div>
+                <div class="user-dropdown-item" id="likedVideosBtn" style="display: none;" onclick="showLikedVideos(); closeUserDropdown();">
+                    <i class="fas fa-thumbs-up"></i>
+                    <span>الفيديوهات المعجبة</span>
+                </div>
+                <div class="user-dropdown-divider" style="display: none;"></div>
+                <div class="user-dropdown-item" id="logoutDropdownBtn" style="display: none;" onclick="logout(); closeUserDropdown();">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>تسجيل الخروج</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+
+    <div class="notifications-modal" id="notificationsModal">
+        <div class="notifications-header">
+            <span>التنبيهات</span>
+            <button class="clear-notifications-btn" onclick="clearAllNotifications()">
+                <i class="fas fa-trash"></i> حذف الكل
+            </button>
+        </div>
+        <div class="notifications-list" id="notificationsList">
+
+        </div>
+    </div>
+
+
+    <div class="add-video-modal" id="addVideoModal">
+        <div class="add-video-header">
+            <div class="add-video-title">إضافة فيديو جديد</div>
+            <button class="close-add-video" onclick="closeAddVideoModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="auth-form">
+            <div id="addVideoMessage" class="message"></div>
+
+            <div class="form-group">
+                <label>مصدر الفيديو:</label>
+                <div style="display:flex; gap:12px; margin-bottom:12px;">
+                    <label style="flex:1; cursor:pointer;">
+                        <input type="radio" name="videoSource" value="youtube" checked onchange="toggleVideoSource()">
+                        رابط YouTube
+                    </label>
+                    <label style="flex:1; cursor:pointer;">
+                        <input type="radio" name="videoSource" value="cloudinary" onchange="toggleVideoSource()">
+                        رفع ملف فيديو
+                    </label>
+                </div>
+            </div>
+
+
+            <div id="youtubeSourceSection">
+                <div class="form-group">
+                    <label for="videoUrl">رابط الفيديو (YouTube):</label>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="videoUrl" placeholder="https://www.youtube.com/watch?v=..." style="flex: 1;">
+                        <button class="btn btn-secondary" onclick="fetchVideoInfo()" id="fetchInfoBtn" style="width: auto;">
+                            <i class="fas fa-sync-alt"></i> جلب المعلومات
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+
+            <div id="cloudinarySourceSection" style="display:none;">
+                <div class="form-group">
+                    <label for="videoFileInput">اختر ملف الفيديو:</label>
+                    <input type="file" id="videoFileInput" accept="video/*" onchange="previewVideoFile(this)">
+                    <small id="videoFileInfo" style="color:#aaa; display:block; margin-top:6px;"></small>
+                    <div id="videoUploadProgress" style="margin-top:8px;"></div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="videoTitle">عنوان الفيديو:</label>
+                <input type="text" id="videoTitle" placeholder="أدخل عنوان الفيديو">
+            </div>
+         
+         
+
+            <div class="form-group">
+                <label for="videoDescription">وصف الفيديو:</label>
+                <input type="text" id="videoDescription" placeholder="أدخل وصف الفيديو (اختياري)">
+            </div>
+
+            <div class="form-group">
+                <label for="videoCategory">تصنيف الفيديو:</label>
+                <select id="videoCategory">
+                    <option value="">اختر تصنيف</option>
+
+                </select>
+            </div>
+
+            <button class="btn btn-primary" onclick="addVideo()">
+                <i class="fas fa-plus"></i> إضافة الفيديو
+            </button>
+            <button class="btn btn-secondary" onclick="closeAddVideoModal()" style="margin-top: 10px;">
+                إلغاء
+            </button>
+        </div>
+    </div>
+
+
+    <div id="login-page" class="page">
+        <div class="auth-container">
+            <div class="auth-box">
+                <div class="auth-header">
+                    <h1><i class="fab fa-youtube"></i> LEB-TUBE</h1>
+                    <p>تسجيل الدخول إلى حسابك</p>
+                </div>
+
+                <div class="auth-form">
+                    <div id="loginMessage" class="message"></div>
+
+                    <div class="form-group">
+                        <label for="loginEmail">البريد الإلكتروني:</label>
+                        <input type="email" id="loginEmail" placeholder="أدخل بريدك الإلكتروني">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="loginPassword">كلمة المرور:</label>
+                        <input type="password" id="loginPassword" placeholder="أدخل كلمة المرور">
+                    </div>
+
+                    <button class="btn btn-primary" id="loginBtn" onclick="loginUser()">
+                        <i class="fas fa-sign-in-alt"></i> تسجيل الدخول
+                    </button>
+
+                    <div class="auth-link">
+                        <p>ليس لديك حساب؟ <a onclick="showPage('register-page')">إنشاء حساب جديد</a></p>
+                        <p><a onclick="showPage('home-page')">← العودة للرئيسية</a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="register-page" class="page">
+        <div class="auth-container">
+            <div class="auth-box">
+                <div class="auth-header">
+                    <h1><i class="fab fa-youtube"></i> LEB-TUBE</h1>
+                    <p>أنشئ حسابك الجديد</p>
+                </div>
+
+                <div class="auth-form">
+                    <div id="registerMessage" class="message"></div>
+
+
+                    <div class="avatar-upload">
+                        <div class="avatar-preview" id="avatarPreview">
+                            <i class="fas fa-user"></i>
+                            <img id="avatarPreviewImage" style="display: none;">
+                        </div>
+                        <button class="avatar-upload-btn" onclick="document.getElementById('avatarFileInput').click()">
+                            <i class="fas fa-camera"></i> اختر صورة شخصية
+                        </button>
+                        <input type="file" id="avatarFileInput" class="avatar-upload-input" accept="image/*">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="registerName">الاسم الكامل:</label>
+                        <input type="text" id="registerName" placeholder="أدخل اسمك الكامل">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="registerEmail">البريد الإلكتروني:</label>
+                        <input type="email" id="registerEmail" placeholder="أدخل بريدك الإلكتروني">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="registerPassword">كلمة المرور:</label>
+                        <input type="password" id="registerPassword" placeholder="أنشئ كلمة مرور قوية">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="registerConfirmPassword">تأكيد كلمة المرور:</label>
+                        <input type="password" id="registerConfirmPassword" placeholder="أعد إدخال كلمة المرور">
+                    </div>
+
+                    <button class="btn btn-primary" id="registerBtn" onclick="registerUser()">
+                        <i class="fas fa-user-plus"></i> إنشاء الحساب
+                    </button>
+
+                    <div class="auth-link">
+                        <p>هل لديك حساب بالفعل؟ <a onclick="showPage('login-page')">تسجيل الدخول</a></p>
+                        <p><a onclick="showPage('home-page')">← العودة للرئيسية</a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="profile-page" class="page">
+        <div class="profile-header">
+            <div class="profile-avatar" id="profileAvatar">
+                <i class="fas fa-user"></i>
+                <img id="profileAvatarImage" style="display: none;">
+            </div>
+            <div class="profile-info">
+                <h1 id="profileName">اسم المستخدم</h1>
+                <p id="profileEmail">البريد الإلكتروني</p>
+                <div class="avatar-upload" style="margin-top: 15px;">
+                    <button class="avatar-upload-btn" onclick="document.getElementById('profileAvatarFileInput').click()">
+                        <i class="fas fa-camera"></i> تغيير الصورة الشخصية
+                    </button>
+                    <input type="file" id="profileAvatarFileInput" class="avatar-upload-input" accept="image/*" style="display: none;">
+                </div>
+
+                <div class="profile-stats">
+                    <div class="stat">
+                        <div class="stat-value" id="videosCount">0</div>
+                        <div class="stat-label">فيديوهات</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="likesCount">0</div>
+                        <div class="stat-label">إعجابات</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="subscribersCount">0</div>
+                        <div class="stat-label">مشتركين</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="categories-management">
+            <h2>إدارة التصنيفات</h2>
+            <div class="categories-list" id="categoriesList">
+
+            </div>
+            <div class="add-category-form">
+                <input type="text" id="newCategoryName" placeholder="أدخل اسم تصنيف جديد">
+                <button onclick="addCategory()">إضافة تصنيف</button>
+            </div>
+        </div>
+    </div>
+    </div>
+
+
+    <div id="liked-videos-page" class="page">
+        <h1 style="margin-bottom: 20px;">الفيديوهات التي أعجبتني</h1>
+        <div class="video-grid" id="likedVideosGrid">
+
+        </div>
+    </div>
+
+
+
+    <div id="my-videos-page" class="page">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h1>فيديوهاتي</h1>
+            <div>
+                <button class="btn btn-primary" onclick="showAddVideoModal()" style="width: auto;">
+                    <i class="fas fa-plus"></i> إضافة فيديو جديد
+                </button>
+                <button class="delete-all-videos-btn" onclick="deleteAllMyVideos()">
+                    <i class="fas fa-trash"></i> حذف الكل
+                </button>
+            </div>
+        </div>
+        <div class="video-grid" id="myVideosGrid">
+
+        </div>
+    </div>
+
+
+    <aside class="sidebar collapsed" id="sidebar">
+        <div class="sidebar-item active" onclick="showPage('home-page'); setActiveSidebarItem(this)">
+            <i class="fas fa-home"></i>
+            <span>الرئيسية</span>
+        </div>
+        <div class="sidebar-item" onclick="showTrending(); setActiveSidebarItem(this)">
+            <i class="fas fa-fire"></i>
+            <span>الأكثر شيوعاً</span>
+        </div>
+        <div class="sidebar-item" onclick="showSubscriptions(); setActiveSidebarItem(this)">
+            <i class="fas fa-play-circle"></i>
+            <span>الاشتراكات</span>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <div class="sidebar-item" onclick="showLibrary(); setActiveSidebarItem(this)">
+            <i class="fas fa-folder"></i>
+            <span>المكتبة</span>
+        </div>
+        <div class="sidebar-item" onclick="showHistory(); setActiveSidebarItem(this)">
+            <i class="fas fa-history"></i>
+            <span>السجل</span>
+        </div>
+        <div class="sidebar-item" onclick="showWatchLater(); setActiveSidebarItem(this)">
+            <i class="fas fa-clock"></i>
+            <span>مشاهدتي لاحقاً</span>
+        </div>
+        <div class="sidebar-item" onclick="showLikedVideos(); setActiveSidebarItem(this)">
+            <i class="fas fa-thumbs-up"></i>
+            <span>الفيديوهات التي أعجبتني</span>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <h3 style="padding: 8px 24px; font-size: 14px; color: var(--light-text-secondary);">الاشتراكات</h3>
+        <div class="sidebar-item">
+            <div class="channel-avatar">ب</div>
+            <span>قناة البرمجة</span>
+        </div>
+        <div class="sidebar-item">
+            <div class="channel-avatar">ت</div>
+            <span>تكنولوجيا ويب</span>
+        </div>
+        <div class="sidebar-item">
+            <div class="channel-avatar">م</div>
+            <span>مطور ويب</span>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <h3 style="padding: 8px 24px; font-size: 14px; color: var(--light-text-secondary);">التصنيفات</h3>
+        <div id="sidebarCategories">
+
+        </div>
+    </aside>
+
+
+   <main class="main-content" id="mainContent">
+    <!-- الصفحة الرئيسية -->
+    <div id="home-page" class="page active">
+        <div class="categories-bar" id="categoriesBar">
+            <button class="category-btn active" onclick="filterVideosByCategory('all')">الكل</button>
+        </div>
+        <div class="video-grid" id="videoGrid"></div>
+    </div>
+
+    <!-- صفحة الأكثر شيوعاً -->
+    <div id="trending-page" class="page">
+        <div class="page-header">
+            <button class="back-btn" onclick="showPage('home-page'); return false;">
+                <i class="fas fa-arrow-right"></i>
+            </button>
+            <h1>
+                <i class="fas fa-fire" style="color: #ff6b6b;"></i>
+                الأكثر شيوعاً
+            </h1>
+        </div>
+        
+        <div class="trending-filters">
+            <div class="filter-options">
+                <button class="filter-btn active" data-filter="views" onclick="filterTrending('views')">
+                    <i class="fas fa-eye"></i> الأكثر مشاهدة
+                </button>
+                <button class="filter-btn" data-filter="likes" onclick="filterTrending('likes')">
+                    <i class="fas fa-thumbs-up"></i> الأكثر إعجاباً
+                </button>
+                <button class="filter-btn" data-filter="comments" onclick="filterTrending('comments')">
+                    <i class="fas fa-comments"></i> الأكثر تعليقاً
+                </button>
+            </div>
+        
+            <div class="time-filter">
+                <select id="trendingTimeFilter" onchange="filterTrendingByTime(this.value)">
+                    <option value="alltime">كل الوقت</option>
+                    <option value="today">اليوم</option>
+                    <option value="week">هذا الأسبوع</option>
+                    <option value="month">هذا الشهر</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="video-grid" id="trendingVideoGrid"></div>
+    </div>
+<!-- صفحة الاشتراكات -->
+<div id="subscriptions-page" class="page">
+    <div class="page-header">
+        <button class="back-btn" onclick="goBack(); return false;">
+            <i class="fas fa-arrow-right"></i>
+        </button>
+        <h1>
+            <i class="fas fa-users" style="color: #ff6b6b;"></i>
+            قنواتي المشترك فيها
+        </h1>
+    </div>
+
+    <!-- بطاقة الإحصائيات -->
+    <div class="subs-stats-card">
+        <h3>الإحصائيات</h3>
+        <div class="subs-stats-grid">
+            <div class="stat-box">
+                <div class="stat-number" id="subscriptionsCount">0</div>
+                <div class="stat-label">عدد القنوات</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number green" id="subscriptionsVideos">0</div>
+                <div class="stat-label">الفيديوهات الجديدة</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- قائمة القنوات -->
+    <div class="subs-list-card">
+        <h3>قنواتي المشترك فيها</h3>
+        <div id="subscriptionsChannels" class="subs-channels-container">
+            <!-- سيتم تحميل القنوات هنا عبر JavaScript -->
+        </div>
+    </div>
+</div>
+<!-- ========== صفحة المكتبة ========== -->
+<div id="Maktaba-page" class="page">
+    <div class="container">
+        <div class="logo">LEB-TUBE</div>
+        <h1>مكتبتي - لوحة تحكم الفيديو</h1>
+        <div class="small">عرض إحصائيات القناة، الأرباح، وإدارة المحتوى</div>
+
+        <!-- الإحصائيات -->
+        <div class="stats card">
+            <div class="stat-item">
+                <div class="small">المشاهدات الكلية</div>
+                <div class="value" id="totalViews">0</div>
+                <div class="badge">مجموع</div>
+            </div>
+            <div class="stat-item">
+                <div class="small">الإعجابات</div>
+                <div class="value" id="totalLikes">0</div>
+                <div class="badge">تفاعل</div>
+            </div>
+            <div class="stat-item">
+                <div class="small">التعليقات</div>
+                <div class="value" id="totalComments">0</div>
+                <div class="badge">نقاش</div>
+            </div>
+            <div class="stat-item">
+                <div class="small">عدد الفيديوهات</div>
+                <div class="value" id="totalVideos">0</div>
+                <div class="badge">محفوظ</div>
+            </div>
+            <div class="kpi">
+                <div class="tile">
+                    <div class="small">الوقت الكلي للمشاهدة (دق)</div>
+                    <div id="watchMinutes">0</div>
+                </div>
+                <div class="tile">
+                    <div class="small">متوسط المشاهدة / فيديو</div>
+                    <div id="avgPerVideo">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- الشارت -->
+        <div class="main-chart card">
+            <div style="position: relative; height: 240px; width: 100%;">
+                <canvas id="viewsChart"></canvas>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:12px;align-items:center;justify-content:space-between">
+                <div class="small">الرسم يوضح مشاهدات آخر 7 أيام</div>
+                <div>
+                    <span class="small">الأرباح الحالية: </span>
+                    <strong id="currentEarnings">$0.00</strong>
+                </div>
+            </div>
+        </div>
+    </div> <!-- إغلاق .container -->
+</div> <!-- إغلاق #Maktaba-page -->
+
+<!-- ========== صفحة السجل ========== -->
+<div id="history-page" class="page">
+    <div class="page-header">
+        <button class="back-btn" onclick="showPage('home-page'); return false;">
+            <i class="fas fa-arrow-right"></i>
+        </button>
+        <h1>
+            <i class="fas fa-history"></i>
+            سجل المشاهدة
+        </h1>
+        <button class="unsubscribe-btn" onclick="clearWatchHistory()" id="clearHistoryBtn">
+            <i class="fas fa-trash-alt"></i> مسح السجل بالكامل
+        </button>
+    </div>
+
+    <div class="video-grid" id="historyVideoGrid"></div>
+</div>
+
+<!-- ========== صفحة المشاهدة لاحقاً ========== -->
+<div id="watch-later-page" class="page">
+    <div class="page-header">
+        <button class="back-btn" onclick="showPage('home-page'); return false;">
+            <i class="fas fa-arrow-right"></i>
+        </button>
+        <h1>
+            <i class="fas fa-clock"></i>
+            مشاهدتي لاحقاً
+        </h1>
+        <button class="unsubscribe-btn" onclick="clearWatchLater()" id="clearWatchLaterBtn">
+            <i class="fas fa-trash-alt"></i> مسح القائمة بالكامل
+        </button>
+    </div>
+
+    <div class="video-grid" id="watchLaterVideoGrid"></div>
+</div>
+
+</main>
+
+
+
+
+    <div class="video-player-modal" id="videoPlayer">
+        <div class="video-player-container">
+            <div class="video-player-header">
+ <div class="video-player-title" id="playerTitle"><a href="#" class="logo" onclick="showPage('home-page')">
+                <i class="fab fa-youtube"></i>
+                <span>LEB-TUBE</span>
+            </a></div>
+
+                </div>
+                <div class="header-left-section">
+  <button class="close-player" id="closePlayer" aria-label="إغلاق مشغل الفيديو">
+                    <i class="fas fa-times"></i>
+                </button>
+                 
+                   
+
+
+              
+            </div>
+
+
+            <div class="video-player-main">
+                <div class="video-player-content">
+                    <div class="video-iframe-container" id="videoIframeContainer">
+                        <iframe class="video-iframe" id="videoIframe" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen title="مشغل فيديو" referrerpolicy="strict-origin-when-cross-origin">
+                        </iframe>
+                    </div>
+                    <div class="video-player-info">
+                        <h1 class="video-player-title-large" id="videoTitlelarge">عنوان الفيديو</h1>
+                        <div class="video-player-stats">
+                            <div class="video-views" id="videoViews">0 مشاهدة</div>
+                            <div class="video-actions">
+                                <button class="action-btn" id="likeBtn" onclick="toggleLike()" aria-label="إعجاب">
+                                    <i class="far fa-thumbs-up"></i>
+                                    <span id="likeCount">0</span>
+                                </button>
+                                <button class="action-btn" id="dislikeBtn" onclick="toggleDislike()" aria-label="عدم إعجاب">
+                                    <i class="far fa-thumbs-down"></i>
+                                    <span id="dislikeCount">0</span>
+                                </button>
+                                <button class="action-btn" aria-label="مشاركة">
+                                    <i class="far fa-share-square"></i>
+                                    <span>مشاركة</span>
+                                </button>
+                                <button class="action-btn" aria-label="حفظ">
+                                    <i class="far fa-save"></i>
+                                    <span>حفظ</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="channel-info">
+                            <div class="channel-avatar-large" id="channelAvatar">C</div>
+                            <div class="channel-details">
+                                <div class="channel-name-large" id="channelName">اسم القناة</div>
+                                <div class="channel-subs" id="channelSubs">1.2M مشترك</div>
+                            </div>
+                            <button class="subscribe-btn" id="subscribeBtn" onclick="toggleSubscribe()">اشتراك</button>
+                        </div>
+                        <div class="video-description" id="videoDescription">
+                            وصف الفيديو سيظهر هنا...
+                        </div>
+
+
+                        <div class="comments-section">
+                            <div class="comments-header">التعليقات</div>
+                            <div class="comment-form">
+                                <input type="text" class="comment-input" id="commentInput" placeholder="أضف تعليقاً...">
+                                <button class="comment-submit" onclick="addComment()">تعليق</button>
+                            </div>
+                            <div class="comments-list" id="commentsList">
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="video-player-sidebar">
+                    <div class="suggested-videos" id="suggestedVideos">
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-storage.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyB20dGL4tIdRx0VTP_QVN7-ioNvIcvMdnU",
+            authDomain: "leb-photo.firebaseapp.com",
+            databaseURL: "https://leb-photo-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "leb-photo",
+            storageBucket: "leb-photo.firebasestorage.app",
+            messagingSenderId: "33270304173",
+            appId: "1:33270304173:web:0b42d188c4603465fa2524"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const auth = firebase.auth();
+        const storage = firebase.storage();
+</script>
+
+  <script src="app01.js"></script>
+
+</body>
+
+</html>
