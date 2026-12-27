@@ -1023,85 +1023,113 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                 });
         }
 
- function playVideo(videoId, fastMode = false) {
-            const video = videos.find(v => v.id === videoId);
-            if (!video) return;
+function playVideo(videoId, fastMode = false) {
+    const video = videos.find(v => v.id === videoId);
+    if (!video) return;
 
-            currentPlayingVideo = video;
+    currentPlayingVideo = video;
 
-            const videoPlayer = document.getElementById('videoPlayer');
-            const videoIframe = document.getElementById('videoIframe');
-            const videoIframeContainer = document.getElementById('videoIframeContainer');
-            const videoTitle = document.getElementById('videoTitle');
-            const videoTitlelarge = document.getElementById('videoTitlelarge'); 
-            const videoViews = document.getElementById('videoViews');
-            const channelName = document.getElementById('channelName');
-            const channelAvatar = document.getElementById('channelAvatar');
-            const channelSubs = document.getElementById('channelSubs');
-            const videoDescription = document.getElementById('videoDescription');
-            const likeCount = document.getElementById('likeCount');
-            const dislikeCount = document.getElementById('dislikeCount');
-            const likeBtn = document.getElementById('likeBtn');
-            const dislikeBtn = document.getElementById('dislikeBtn');
-            const subscribeBtn = document.getElementById('subscribeBtn');
+    const videoPlayer = document.getElementById('videoPlayer');
+    const videoIframe = document.getElementById('videoIframe');
+    const cloudinaryPlayer = document.getElementById('cloudinaryPlayer');
+    const videoIframeContainer = document.getElementById('videoIframeContainer');
+    const videoTitle = document.getElementById('videoTitle');
+    const videoTitlelarge = document.getElementById('videoTitlelarge'); 
+    const videoViews = document.getElementById('videoViews');
+    const channelName = document.getElementById('channelName');
+    const channelAvatar = document.getElementById('channelAvatar');
+    const channelSubs = document.getElementById('channelSubs');
+    const videoDescription = document.getElementById('videoDescription');
+    const likeCount = document.getElementById('likeCount');
+    const dislikeCount = document.getElementById('dislikeCount');
+    const likeBtn = document.getElementById('likeBtn');
+    const dislikeBtn = document.getElementById('dislikeBtn');
+    const subscribeBtn = document.getElementById('subscribeBtn');
 
-            videoTitlelarge.textContent = video.title ||'بدون عنوان ' ; 
-            videoTitle.textContent = video.title || 'بدون عنوان';
-            videoViews.textContent = `${video.views || 0} مشاهدة`;
-            channelName.textContent = video.userName || 'مستخدم';
-            channelAvatar.textContent = video.userName ? video.userName.charAt(0) : 'U';
-            channelSubs.textContent = `${video.subscribers || '0'} مشترك`;
-            videoDescription.textContent = video.description || 'لا يوجد وصف';
-            likeCount.textContent = video.likes || 0;
-            dislikeCount.textContent = video.dislikes || 0;
+    videoTitlelarge.textContent = video.title || 'بدون عنوان '; 
+    videoTitle.textContent = video.title || 'بدون عنوان';
+    videoViews.textContent = `${video.views || 0} مشاهدة`;
+    channelName.textContent = video.userName || 'مستخدم';
+    channelAvatar.textContent = video.userName ? video.userName.charAt(0) : 'U';
+    channelSubs.textContent = `${video.subscribers || '0'} مشترك`;
+    videoDescription.textContent = video.description || 'لا يوجد وصف';
+    likeCount.textContent = video.likes || 0;
+    dislikeCount.textContent = video.dislikes || 0;
 
-            const isLiked = currentUser && userLikedVideos.includes(video.id);
-            const isDisliked = currentUser && video.dislikesBy && video.dislikesBy[currentUser.uid];
-            const isSubscribed = currentUser && userSubscriptions.includes(video.userId);
+    const isLiked = currentUser && userLikedVideos.includes(video.id);
+    const isDisliked = currentUser && video.dislikesBy && video.dislikesBy[currentUser.uid];
+    const isSubscribed = currentUser && userSubscriptions.includes(video.userId);
 
-            likeBtn.classList.toggle('active', isLiked);
-            dislikeBtn.classList.toggle('active', isDisliked);
-            subscribeBtn.classList.toggle('subscribed', isSubscribed);
-            subscribeBtn.textContent = isSubscribed ? 'مشترك' : 'اشتراك';
+    likeBtn.classList.toggle('active', isLiked);
+    dislikeBtn.classList.toggle('active', isDisliked);
+    subscribeBtn.classList.toggle('subscribed', isSubscribed);
+    subscribeBtn.textContent = isSubscribed ? 'مشترك' : 'اشتراك';
 
-           videoIframe.src = getVideoEmbedUrl(video);
+    // إظهار نافذة المشغل أولاً قبل تشغيل الفيديو
+    if (!fastMode) {
+        videoIframeContainer.classList.add('loading');
+        videoPlayer.style.display = 'block';
+        setTimeout(() => videoPlayer.classList.add('show'), 10);
+        document.body.style.overflow = 'hidden';
+        document.addEventListener('keydown', handleEscapeKey);
+    }
 
-            if (!fastMode) {
-                videoIframeContainer.classList.add('loading');
-                videoPlayer.style.display = 'block';
-                setTimeout(() => videoPlayer.classList.add('show'), 10);
-                document.body.style.overflow = 'hidden';
-                document.addEventListener('keydown', handleEscapeKey);
-            }
+    // التبديل بين مشغل كلاوديناري (video) ومشغل يوتيوب (iframe)
+    const isCloudinary = video.platform === 'cloudinary' || (video.url && video.url.includes('cloudinary.com'));
 
-            videoIframe.onload = () => videoIframeContainer.classList.remove('loading');
-            videoIframe.onerror = () => videoIframeContainer.classList.remove('loading');
+    if (isCloudinary && cloudinaryPlayer) {
+        // إيقاف يوتيوب تماماً
+        videoIframe.src = 'about:blank';
+        videoIframe.style.display = 'none';
 
-                        if (video.id) {
-                const newViews = (video.views || 0) + 1;
-                database.ref('videos/' + video.id).update({
-                    views: newViews
-                });
-                video.views = newViews; // تحديث محلي
-
-                // تسجيل الفيديو في سجل المشاهدة فقط عند التشغيل الفعلي وليس المعاينة السريعة
-                const activeUser = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : currentUser;
-                if (!fastMode && activeUser) {
-                    database.ref(`users/${activeUser.uid}/history/${video.id}`).set({
-                        watchedAt: Date.now()
-                    });
-                }
-            }
-
-
-            loadSuggestedVideos(video.id);
-            loadComments(video.id);
-
-            if (fastMode) {
-                const videoContent = document.querySelector('.video-player-content');
-                if (videoContent) videoContent.scrollTop = 0;
-            }
+        // تشغيل كلاوديناري مع إمكانية الكتم والتحكم الكامل
+        cloudinaryPlayer.style.display = 'block';
+        cloudinaryPlayer.src = video.url;
+        cloudinaryPlayer.muted = false;
+        cloudinaryPlayer.onloadeddata = () => videoIframeContainer.classList.remove('loading');
+        cloudinaryPlayer.onerror = () => videoIframeContainer.classList.remove('loading');
+        cloudinaryPlayer.play().catch(() => {});
+    } else {
+        // إيقاف كلاوديناري تماماً
+        if (cloudinaryPlayer) {
+            cloudinaryPlayer.pause();
+            cloudinaryPlayer.muted = true;
+            cloudinaryPlayer.src = '';
+            cloudinaryPlayer.style.display = 'none';
         }
+
+        // تشغيل يوتيوب
+        videoIframe.style.display = 'block';
+        videoIframe.src = getVideoEmbedUrl(video) || 'about:blank';
+        videoIframe.onload = () => videoIframeContainer.classList.remove('loading');
+        videoIframe.onerror = () => videoIframeContainer.classList.remove('loading');
+    }
+
+    // تحديث المشاهدات وتسجيل السجل
+    if (video.id) {
+        const newViews = (video.views || 0) + 1;
+        database.ref('videos/' + video.id).update({
+            views: newViews
+        });
+        video.views = newViews;
+
+        if (!fastMode && currentUser) {
+            database.ref(`users/${currentUser.uid}/history/${video.id}`).set({
+                watchedAt: Date.now()
+            });
+        }
+    }
+
+    loadSuggestedVideos(video.id);
+    loadComments(video.id);
+
+    if (fastMode) {
+        const videoContent = document.querySelector('.video-player-content');
+        if (videoContent) videoContent.scrollTop = 0;
+    }
+}
+
+ 
         function getVideoEmbedUrl(video) {
     if (!video) return '';
     if (video.platform === 'youtube' && video.videoId) {
@@ -2090,21 +2118,31 @@ function closeSidebar() {
             mainContent.classList.toggle('expanded');
         }
 
-        function closeVideoPlayer() {
+      function closeVideoPlayer() {
     const videoPlayer = document.getElementById('videoPlayer');
     const videoIframe = document.getElementById('videoIframe');
+    const cloudinaryPlayer = document.getElementById('cloudinaryPlayer');
+
+    if (cloudinaryPlayer) {
+        cloudinaryPlayer.pause();
+        cloudinaryPlayer.muted = true;
+        cloudinaryPlayer.src = '';
+    }
+
+    if (videoIframe) {
+        videoIframe.src = 'about:blank';
+    }
 
     videoPlayer.classList.remove('show');
 
     setTimeout(() => {
         videoPlayer.style.display = 'none';
         document.body.style.overflow = 'auto';
-        videoIframe.src = 'about:blank'; // <-- التعديل الحاسم هنا
         currentPlayingVideo = null;
-
         document.removeEventListener('keydown', handleEscapeKey);
     }, 300);
 }
+
 
 
         function toggleUserDropdown() {
