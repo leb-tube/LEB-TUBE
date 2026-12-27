@@ -158,7 +158,7 @@ function syncFrameAudio(frame, shouldMute) {
         activeVideoKey = null;
     }
 
-    function buildPreviewHtml(ytId, videoUrl, startSec = 0) {
+   function buildPreviewHtml(ytId, videoUrl, startSec = 0) {
     const isMuted = typeof getIsPreviewMuted === 'function' ? getIsPreviewMuted() : true;
     const muteIcon = isMuted ? 'fa-volume-mute' : 'fa-volume-up';
     const muteBtnHtml = `
@@ -169,9 +169,10 @@ function syncFrameAudio(frame, shouldMute) {
 
     if (ytId) {
         const startParam = startSec > 0 ? `&start=${startSec}` : '';
+        const ytEmbedSrc = 'https://youtube.com' + ytId + '?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' + startParam;
         return `
-           <iframe class="hover-preview-frame"
-                src="https://youtube.com{ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1${startParam}"
+            <iframe class="hover-preview-frame"
+                src="${ytEmbedSrc}"
                 frameborder="0" allow="autoplay; encrypted-media" allowfullscreen>
             </iframe>
             ${muteBtnHtml}
@@ -187,6 +188,7 @@ function syncFrameAudio(frame, shouldMute) {
 
     return '';
 }
+
 
     // ---- حالة مشتركة تُقرأ من window إن وُجدت ----
     function getActivePreviewCard() {
@@ -1198,10 +1200,10 @@ if (activePreviewCard) {
 }
 
  
-        function getVideoEmbedUrl(video) {
-    if (!video) return '';
+  function getVideoEmbedUrl(video) {
+    if (!video) return 'about:blank';
     if (video.platform === 'youtube' && video.videoId) {
-        return `https://www.youtube.com/embed/${video.videoId}?autoplay=1&enablejsapi=1`;
+        return 'https://youtube.com' + video.videoId + '?autoplay=1&enablejsapi=1';
     }
     if (video.platform === 'cloudinary' && video.url) {
         return video.url;
@@ -1209,14 +1211,14 @@ if (activePreviewCard) {
     if (video.url) {
         const url = video.url;
         let id = null;
-        if (url.includes('youtube.com/watch?v=')) id = url.split('v=')[1]?.split('&')[0];
+        if (url.includes('youtube.com')) id = url.split('v=')[1]?.split('&')[0];
         else if (url.includes('youtu.be/')) id = url.split('youtu.be/')[1]?.split('?')[0];
-        else if (url.includes('youtube.com/shorts/')) id = url.split('shorts/')[1]?.split('?')[0];
-        else if (url.includes('youtube.com/embed/')) return url;
-        if (id) return `https://www.youtube.com/embed/${id}?autoplay=1&enablejsapi=1`;
+        else if (url.includes('youtube.com')) id = url.split('shorts/')[1]?.split('?')[0];
+        else if (url.includes('youtube.com')) return url;
+        if (id) return 'https://youtube.com' + id + '?autoplay=1&enablejsapi=1';
         return url;
     }
-    return '';
+    return 'about:blank';
 }
 
         function updateVideoPlayerData(video) {
