@@ -3056,7 +3056,11 @@ function buildPreviewHtml(ytId, videoUrl) {
 // 2. مستمع عام لتمرير الماوس (نسخة سريعة بدون شاشة سوداء)
 let activePreviewCard = null;
 let previewDelayTimer = null;
-
+    clearTimeout(previewDelayTimer);
+    if (activePreviewCard) {
+        activePreviewCard.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
+        activePreviewCard = null;
+    }
 
     // تقليل الانتظار إلى 100ms فقط لاستجابة شبه فورية
     previewDelayTimer = setTimeout(() => {
