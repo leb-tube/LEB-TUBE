@@ -135,7 +135,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
       frame.src = buildYouTubeEmbedUrl(ytId, shouldMute, currentSec);
     } else if (frame.tagName === 'VIDEO') {
       if (shouldMute) {
-        frame.muted = true;
+        frame.muted = false;
         frame.setAttribute('muted', '');
         if (frame.paused) frame.play().catch(() => {});
       } else {
@@ -148,7 +148,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
           p.catch(() => {
             frame.muted = true;
             frame.setAttribute('muted', '');
-            window.isPreviewMuted = true;
+            window.isPreviewMuted = false;
             const icon = frame.parentElement?.querySelector('.preview-mute-btn i');
             if (icon) icon.className = 'fas fa-volume-mute';
             frame.play().catch(() => {});
