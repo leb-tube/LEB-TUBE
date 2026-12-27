@@ -170,8 +170,8 @@ function syncFrameAudio(frame, shouldMute) {
     if (ytId) {
         const startParam = startSec > 0 ? `&start=${startSec}` : '';
         return `
-            <iframe class="hover-preview-frame"
-                src="https://youtube.com{ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&enablejsapi=1${startParam}"
+           <iframe class="hover-preview-frame"
+                src="https://youtube.com{ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1${startParam}"
                 frameborder="0" allow="autoplay; encrypted-media" allowfullscreen>
             </iframe>
             ${muteBtnHtml}
