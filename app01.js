@@ -54,7 +54,8 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
         }
  
-(function () {
+  
+ (function () {
   'use strict';
 
   // ---- حالة الصوت المشتركة ----
@@ -162,8 +163,13 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     `;
 
     if (ytId) {
-      const startParam = startSec > 0 ? `&start=${startSec}` : '';
-       const ytEmbedSrc = `https://youtube.com{ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1${startParam}`;
+      const startParam = startSec > 0 ? '&start=' + startSec : '';
+     const baseYt = ['https://youtube.com', 'embed', ytId].join('/');
+const ytEmbedSrc =
+  baseYt +
+  '?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' +
+  startParam;
+
 
       return `
         <iframe class="hover-preview-frame" style="pointer-events:none;" src="${ytEmbedSrc}" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
@@ -340,7 +346,6 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
         return;
       }
 
-      // إيقاف المعاينة عند النقر على البطاقة للسماح بفتح المشغل الكبير بهدوء
       const card = e.target.closest('.video-card, .suggested-video');
       if (card) {
         clearTimeout(window.previewDelayTimer);
