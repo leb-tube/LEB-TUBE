@@ -553,7 +553,7 @@ document.addEventListener('click', (e) => {
                     <h4 class="suggested-title">${video.title || 'بدون عنوان'}</h4>
                     <p class="suggested-channel">${video.userName || 'مستخدم'}</p>
                     <div class="suggested-meta">
-                        <span>${video.views || 0} مشاهدة</span>
+                        <span>${video.views || 0} 👁</span>
                         <span>•</span>
                         <span>${formatDate(video.createdAt)}</span>
                     </div>
@@ -1140,7 +1140,7 @@ if (activePreviewCard) {
 
     videoTitlelarge.textContent = video.title || 'بدون عنوان '; 
     videoTitle.textContent = video.title || 'بدون عنوان';
-    videoViews.textContent = `${video.views || 0} مشاهدة`;
+    videoViews.textContent = `${video.views || 0} 👁`;
     channelName.textContent = video.userName || 'مستخدم';
     channelAvatar.textContent = video.userName ? video.userName.charAt(0) : 'U';
     channelSubs.textContent = `${video.subscribers || '0'} مشترك`;
@@ -1454,7 +1454,7 @@ function createVideoCard(video) {
                 <h3 class="video-title">${video.title || 'بدون عنوان'}</h3>
                 <div class="channel-name">${video.userName || 'مستخدم'}</div>
                 <div class="video-meta">
-                    <span>${video.views || 0} مشاهدة</span>
+                    <span>${video.views || 0} 👁</span>
                     <span>•</span>
                     <span>${typeof formatDate === 'function' ? formatDate(video.createdAt) : ''}</span>
                     ${isLiked ? '<span>•</span><span><i class="fas fa-thumbs-up" style="color: var(--primary-color);"></i></span>' : ''}
@@ -3430,7 +3430,7 @@ function createTrendingVideoCard(video, filterType, rank) {
                 <div class="video-meta">
                     <span><i class="fas fa-${filterIcon}"></i> ${filterValue}</span>
                     <span>•</span>
-                    <span>${formatViews(video.views || 0)} مشاهدة</span>
+                    <span>${formatViews(video.views || 0)} 👁</span>
                 </div>
             </div>
         </div>
@@ -3445,16 +3445,19 @@ function createTrendingVideoCard(video, filterType, rank) {
 function formatViews(num) {
     const views = parseInt(num) || 0;
     if (views >= 1000000) {
-        return (views / 1000000).toFixed(1).replace('.0', '') + 'م';
+        return (views / 1000000).toFixed(1).replace('.0', '') + 'M'; // أو 'م' للعربية
     } else if (views >= 1000) {
-        return (views / 1000).toFixed(1).replace('.0', '') + 'ك';
+        return (views / 1000).toFixed(1).replace('.0', '') + 'K'; // أو 'ك' للعربية
     }
     return views.toString();
 }
+
 function formatDate(dateString) {
     if (!dateString) return '';
     
     const date = new Date(dateString);
+    if (isNaN(date.getTime())) return ''; // حماية إضافية في حال كان التاريخ تالفاً
+
     const now = new Date();
     const diffMs = now - date;
     const diffSec = Math.floor(diffMs / 1000);
@@ -3462,18 +3465,19 @@ function formatDate(dateString) {
     const diffHour = Math.floor(diffMin / 60);
     const diffDay = Math.floor(diffHour / 24);
     
-  if (diffDay > 7) {
-    return date.toLocaleDateString('en-US');
-} else if (diffDay > 0) {
-    return `${diffDay} day${diffDay > 1 ? 's' : ''} ago`;
-} else if (diffHour > 0) {
-    return `${diffHour} hour${diffHour > 1 ? 's' : ''} ago`;
-} else if (diffMin > 0) {
-    return `${diffMin} min${diffMin > 1 ? 's' : ''} ago`;
-} else {
-    return 'Just now';
-}
- 
+    if (diffDay > 7) {
+        return date.toLocaleDateString('en-US');
+    } else if (diffDay > 0) {
+        return `${diffDay} day${diffDay > 1 ? 's' : ''} ago`;
+    } else if (diffHour > 0) {
+        return `${diffHour} hour${diffHour > 1 ? 's' : ''} ago`;
+    } else if (diffMin > 0) {
+        return `${diffMin} min${diffMin > 1 ? 's' : ''} ago`;
+    } else {
+        return 'Just now';
+    }
+}  
+
 
 
 function filterTrending(filterType) {
@@ -3683,10 +3687,10 @@ function loadLibraryStats() {
     const totalLikes = myVideos.reduce((sum, v) => sum + (Number(v.likes) || 0), 0);
     const totalComments = myVideos.reduce((sum, v) => sum + (Number(v.commentsCount) || 0), 0);
 
-    // حساب متوسط المشاهدات والوقت التقديري (بافتراض متوسط 3 دقائق لكل مشاهدة)
+    // حساب متوسط المشاهدات والوقت التقديري (بافتراض متوسط 3 دقائق لكل 👁)
     const avgPerVideo = totalVideos > 0 ? Math.round(totalViews / totalVideos) : 0;
     const watchMinutes = totalViews * 3;
-    // حساب الأرباح التقديرية (مثلاً 1.50$ لكل 1000 مشاهدة)
+    // حساب الأرباح التقديرية (مثلاً 1.50$ لكل 1000 👁)
     const earnings = ((totalViews / 1000) * 1.5).toFixed(2);
 
     // 3. تحديث الأرقام في الواجهة
@@ -3862,7 +3866,7 @@ function createViewsChart() {
 // ========== دوال صفحة السجل ==========
 function showHistory() {
     if (!currentUser) {
-        showGlobalMessage('يجب تسجيل الدخول لعرض سجل المشاهدة', 'error');
+        showGlobalMessage('يجب تسجيل الدخول لعرض سجل ال👁', 'error');
         return;
     }
 
@@ -3880,7 +3884,7 @@ function loadHistoryContent() {
     historyGrid.innerHTML = `
         <div class="loading">
             <div class="spinner"></div>
-            <p>جاري تحميل سجل المشاهدة...</p>
+            <p>جاري تحميل سجل ال👁...</p>
         </div>
     `;
 
@@ -3893,7 +3897,7 @@ function loadHistoryContent() {
                 historyGrid.innerHTML = `
                     <div class="empty-state">
                         <i class="fas fa-history"></i>
-                        <h3>سجل المشاهدة فارغ</h3>
+                        <h3>سجل ال👁 فارغ</h3>
                         <p>الفيديوهات التي تشاهدها ستظهر هنا تلقائياً</p>
                         <button class="filter-btn active" onclick="showPage('home-page')">
                             <i class="fas fa-video"></i> تصفح الفيديوهات
@@ -3929,7 +3933,7 @@ function loadHistoryContent() {
                             <h3 class="video-title">${video.title || 'بدون عنوان'}</h3>
                             <div class="channel-name">${video.userName || 'مستخدم'}</div>
                             <div class="video-meta">
-                                <span><i class="fas fa-clock"></i> تمت المشاهدة ${typeof formatDate === 'function' ? formatDate(item.watchedAt) : ''}</span>
+                                <span><i class="fas fa-clock"></i> تمت ال👁 ${typeof formatDate === 'function' ? formatDate(item.watchedAt) : ''}</span>
                             </div>
                         </div>
                     </div>
@@ -3947,11 +3951,11 @@ function loadHistoryContent() {
 function clearWatchHistory() {
     if (!currentUser) return;
 
-    if (!confirm('هل أنت متأكد من مسح سجل المشاهدة بالكامل؟')) return;
+    if (!confirm('هل أنت متأكد من مسح سجل ال👁 بالكامل؟')) return;
 
     database.ref(`users/${currentUser.uid}/history`).remove()
         .then(() => {
-            showGlobalMessage('تم مسح سجل المشاهدة بنجاح', 'success');
+            showGlobalMessage('تم مسح سجل ال👁 بنجاح', 'success');
             loadHistoryContent();
         })
         .catch(error => {
@@ -3960,10 +3964,10 @@ function clearWatchHistory() {
         });
 }
 
-// ========== دوال صفحة المشاهدة لاحقاً ==========
+// ========== دوال صفحة ال👁 لاحقاً ==========
 function showWatchLater() {
     if (!currentUser) {
-        showGlobalMessage('يجب تسجيل الدخول لعرض قائمة المشاهدة لاحقاً', 'error');
+        showGlobalMessage('يجب تسجيل الدخول لعرض قائمة ال👁 لاحقاً', 'error');
         return;
     }
 
@@ -3981,7 +3985,7 @@ function loadWatchLaterContent() {
     watchLaterGrid.innerHTML = `
         <div class="loading">
             <div class="spinner"></div>
-            <p>جاري تحميل قائمة المشاهدة لاحقاً...</p>
+            <p>جاري تحميل قائمة ال👁 لاحقاً...</p>
         </div>
     `;
 
@@ -4033,7 +4037,7 @@ function loadWatchLaterContent() {
                             <h3 class="video-title">${video.title || 'بدون عنوان'}</h3>
                             <div class="channel-name">${video.userName || 'مستخدم'}</div>
                             <div class="video-meta">
-                                <span>${formatViews(video.views || 0)} مشاهدة</span>
+                                <span>${formatViews(video.views || 0)} 👁</span>
                                 <span>•</span>
                                 <span>أُضيف ${typeof formatDate === 'function' ? formatDate(item.addedAt) : ''}</span>
                             </div>
@@ -4045,7 +4049,7 @@ function loadWatchLaterContent() {
             });
         })
         .catch(error => {
-            console.error('خطأ في تحميل المشاهدة لاحقاً:', error);
+            console.error('خطأ في تحميل ال👁 لاحقاً:', error);
             watchLaterGrid.innerHTML = `<div class="empty-state"><p>حدث خطأ أثناء تحميل القائمة</p></div>`;
         });
 }
@@ -4060,7 +4064,7 @@ function toggleWatchLater(videoId) {
     itemRef.once('value').then(snapshot => {
         if (snapshot.exists()) {
             return itemRef.remove().then(() => {
-                showGlobalMessage('تمت الإزالة من المشاهدة لاحقاً', 'info');
+                showGlobalMessage('تمت الإزالة من ال👁 لاحقاً', 'info');
                 const wlPage = document.getElementById('watch-later-page');
                 if (wlPage && wlPage.classList.contains('active')) {
                     loadWatchLaterContent();
@@ -4068,18 +4072,18 @@ function toggleWatchLater(videoId) {
             });
         } else {
             return itemRef.set({ addedAt: Date.now() }).then(() => {
-                showGlobalMessage('تم الحفظ في المشاهدة لاحقاً', 'success');
+                showGlobalMessage('تم الحفظ في ال👁 لاحقاً', 'success');
             });
         }
     }).catch(error => {
-        console.error('خطأ في تحديث المشاهدة لاحقاً:', error);
+        console.error('خطأ في تحديث ال👁 لاحقاً:', error);
     });
 }
 
 function clearWatchLater() {
     if (!currentUser) return;
 
-    if (!confirm('هل أنت متأكد من مسح قائمة المشاهدة لاحقاً بالكامل؟')) return;
+    if (!confirm('هل أنت متأكد من مسح قائمة ال👁 لاحقاً بالكامل؟')) return;
 
     database.ref(`users/${currentUser.uid}/watchLater`).remove()
         .then(() => {
