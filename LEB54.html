@@ -2711,60 +2711,63 @@ body:has(.sidebar:not(.collapsed)) .page {
         </div>
     </div>
 </div>
- <!-- ========== صفحة المكتبة ========== -->
-    <div id="Maktaba-page" class="page">
-        <div class="container">
-            <div class="logo">LEB-TUBE</div>
-            <h1>مكتبتي - لوحة تحكم الفيديو</h1>
-            <div class="small">عرض إحصائيات القناة، الأرباح، وإدارة المحتوى</div>
+<!-- ========== صفحة المكتبة ========== -->
+<div id="Maktaba-page" class="page">
+    <div class="container">
+        <div class="logo">LEB-TUBE</div>
+        <h1>مكتبتي - لوحة تحكم الفيديو</h1>
+        <div class="small">عرض إحصائيات القناة، الأرباح، وإدارة المحتوى</div>
 
-            <!-- الإحصائيات -->
-            <div class="stats card">
-                <div class="stat-item">
-                    <div class="small">المشاهدات الكلية</div>
-                    <div class="value" id="totalViews">0</div>
-                    <div class="badge">مجموع</div>
+        <!-- الإحصائيات -->
+        <div class="stats card">
+            <div class="stat-item">
+                <div class="small">المشاهدات الكلية</div>
+                <div class="value" id="totalViews">0</div>
+                <div class="badge">مجموع</div>
+            </div>
+            <div class="stat-item">
+                <div class="small">الإعجابات</div>
+                <div class="value" id="totalLikes">0</div>
+                <div class="badge">تفاعل</div>
+            </div>
+            <div class="stat-item">
+                <div class="small">التعليقات</div>
+                <div class="value" id="totalComments">0</div>
+                <div class="badge">نقاش</div>
+            </div>
+            <div class="stat-item">
+                <div class="small">عدد الفيديوهات</div>
+                <div class="value" id="totalVideos">0</div>
+                <div class="badge">محفوظ</div>
+            </div>
+            <div class="kpi">
+                <div class="tile">
+                    <div class="small">الوقت الكلي للمشاهدة (دق)</div>
+                    <div id="watchMinutes">0</div>
                 </div>
-                <div class="stat-item">
-                    <div class="small">الإعجابات</div>
-                    <div class="value" id="totalLikes">0</div>
-                    <div class="badge">تفاعل</div>
-                </div>
-                <div class="stat-item">
-                    <div class="small">التعليقات</div>
-                    <div class="value" id="totalComments">0</div>
-                    <div class="badge">نقاش</div>
-                </div>
-                <div class="stat-item">
-                    <div class="small">عدد الفيديوهات</div>
-                    <div class="value" id="totalVideos">0</div>
-                    <div class="badge">محفوظ</div>
-                </div>
-                <div class="kpi">
-                    <div class="tile">
-                        <div class="small">الوقت الكلي للمشاهدة (دق)</div>
-                        <div id="watchMinutes">0</div>
-                    </div>
-                    <div class="tile">
-                        <div class="small">متوسط المشاهدة / فيديو</div>
-                        <div id="avgPerVideo">0</div>
-                    </div>
+                <div class="tile">
+                    <div class="small">متوسط المشاهدة / فيديو</div>
+                    <div id="avgPerVideo">0</div>
                 </div>
             </div>
-
-            <!-- الشارت -->
-            <div class="main-chart card">
-    <div style="position: relative; height: 240px; width: 100%;">
-        <canvas id="viewsChart"></canvas>
-    </div>
-    <div style="display:flex;gap:12px;margin-top:12px;align-items:center;justify-content:space-between">
-        <div class="small">الرسم يوضح مشاهدات آخر 7 أيام</div>
-        <div>
-            <span class="small">الأرباح الحالية: </span>
-            <strong id="currentEarnings">$0.00</strong>
         </div>
-    </div>
-</div>
+
+        <!-- الشارت -->
+        <div class="main-chart card">
+            <div style="position: relative; height: 240px; width: 100%;">
+                <canvas id="viewsChart"></canvas>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:12px;align-items:center;justify-content:space-between">
+                <div class="small">الرسم يوضح مشاهدات آخر 7 أيام</div>
+                <div>
+                    <span class="small">الأرباح الحالية: </span>
+                    <strong id="currentEarnings">$0.00</strong>
+                </div>
+            </div>
+        </div>
+    </div> <!-- إغلاق .container -->
+</div> <!-- إغلاق #Maktaba-page -->
+
 <!-- ========== صفحة السجل ========== -->
 <div id="history-page" class="page">
     <div class="page-header">
@@ -2801,9 +2804,8 @@ body:has(.sidebar:not(.collapsed)) .page {
     <div class="video-grid" id="watchLaterVideoGrid"></div>
 </div>
 
-</div>
-
 </main>
+
 
 
 
