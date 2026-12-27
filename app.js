@@ -211,21 +211,8 @@ function syncFrameAudio(frame, shouldMute) {
             ? window.isPreviewMuted : false;
     }
 
-    // ---- بدء المعاينة ----
-    function startCardPreview(card, delay = 10) {
-        if (!card || card === getActivePreviewCard()) return;
-
-        clearTimeout(getPreviewDelayTimer());
-
-        const prev = getActivePreviewCard();
-        if (prev) {
-            saveCurrentPreviewProgress();
-            prev.querySelectorAll('.hover-preview-frame, .preview-mute-btn')
-                .forEach(el => el.remove());
-            setActivePreviewCard(null);
-        }
-
-        setActivePreviewCard(card);
+  
+  setActivePreviewCard(card);
         const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
         if (!thumbBox) return;
 
@@ -335,7 +322,10 @@ function syncFrameAudio(frame, shouldMute) {
             setActivePreviewCard(null);
         }
     });
-
+window.startCardPreview = startCardPreview;
+    window.saveCurrentPreviewProgress = saveCurrentPreviewProgress;
+    window.buildPreviewHtml = buildPreviewHtml;
+})();
 // 2. مستمع عام لتمرير الماوس (نسخة سريعة بدون شاشة سوداء)
 let activePreviewCard = null;
 let previewDelayTimer = null;
