@@ -3743,7 +3743,7 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                 });
         }
 
-    function playVideo(videoId, fastMode = false) {
+  function playVideo(videoId, fastMode = false) {
     const video = videos.find(v => v.id === videoId);
     if (!video) return;
 
@@ -3857,17 +3857,6 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
         if (videoContent) videoContent.scrollTop = 0;
     }
 }
-
-
-            loadSuggestedVideos(video.id);
-            loadComments(video.id);
-
-            if (fastMode) {
-                const videoContent = document.querySelector('.video-player-content');
-                if (videoContent) videoContent.scrollTop = 0;
-            }
-        }
-
         function getVideoEmbedUrl(video) {
     if (!video) return '';
     if (video.platform === 'youtube' && video.videoId) {
