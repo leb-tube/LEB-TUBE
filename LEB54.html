@@ -3057,19 +3057,6 @@ function buildPreviewHtml(ytId, videoUrl) {
 let activePreviewCard = null;
 let previewDelayTimer = null;
 
-document.addEventListener('mouseover', (e) => {
-    const card = e.target.closest('.video-card, .suggested-video');
-    if (!card || card === activePreviewCard) return;
-
-    clearTimeout(previewDelayTimer);
-    if (activePreviewCard) {
-        activePreviewCard.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
-        activePreviewCard = null;
-    }
-
-    activePreviewCard = card;
-    const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
-    if (!thumbBox) return;
 
     // تقليل الانتظار إلى 100ms فقط لاستجابة شبه فورية
     previewDelayTimer = setTimeout(() => {
