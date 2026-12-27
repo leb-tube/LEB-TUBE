@@ -54,14 +54,19 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
         }
  
-  
  (function () {
   'use strict';
 
-  // ---- حالة الصوت المشتركة ----
+  // ---- حالة الصوت والتفاعل المشتركة ----
   if (typeof window.isPreviewMuted === 'undefined') {
     window.isPreviewMuted = true;
   }
+  let hasUserInteracted = false;
+
+  // تسجيل أي نقرة في الصفحة كتفاعل يسمح بالصوت لاحقاً
+  document.addEventListener('pointerdown', () => {
+    hasUserInteracted = true;
+  }, { capture: true, once: true });
 
   function syncFrameAudio(frame, shouldMute) {
     if (!frame) return;
@@ -85,18 +90,31 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }),
             '*'
           );
+          win.postMessage(
+            JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
+            '*'
+          );
         }
       };
 
       send();
-      setTimeout(send, 500);
-      setTimeout(send, 1200);
+      setTimeout(send, 400);
+      setTimeout(send, 1000);
     } else if (frame.tagName === 'VIDEO') {
       frame.muted = shouldMute;
       if (!shouldMute) {
         frame.volume = 1;
         const p = frame.play();
-        if (p && p.catch) p.catch(() => {});
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            // إذا منع المتصفح الصوت، نعيد الكتم ليستمر الفيديو بالعمل ولا يتوقف
+            frame.muted = true;
+            window.isPreviewMuted = true;
+            const icon = frame.parentElement?.querySelector('.preview-mute-btn i');
+            if (icon) icon.className = 'fas fa-volume-mute';
+            frame.play().catch(() => {});
+          });
+        }
       }
     }
   }
@@ -155,7 +173,9 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
   }
 
   function buildPreviewHtml(ytId, videoUrl, startSec = 0) {
-    const muteIcon = window.isPreviewMuted ? 'fa-volume-mute' : 'fa-volume-up';
+    // السماح بفتح الصوت فقط إذا تفاعل المستخدم مع الصفحة، وإلا نبدأ صامتاً لتجنب حظر Chrome
+    const effectiveMuted = window.isPreviewMuted || !hasUserInteracted;
+    const muteIcon = effectiveMuted ? 'fa-volume-mute' : 'fa-volume-up';
     const muteBtnHtml = `
       <button type="button" class="preview-mute-btn" title="كتم / تشغيل الصوت">
         <i class="fas ${muteIcon}"></i>
@@ -164,12 +184,12 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
 
     if (ytId) {
       const startParam = startSec > 0 ? '&start=' + startSec : '';
-     const baseYt = ['https://youtube.com', 'embed', ytId].join('/');
-const ytEmbedSrc =
-  baseYt +
-  '?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' +
-  startParam;
-
+      const muteParam = effectiveMuted ? '1' : '0';
+      const baseYt = ['https://youtube.com', 'embed', ytId].join('/');
+      const ytEmbedSrc =
+        baseYt +
+        '?autoplay=1&mute=' + muteParam + '&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' +
+        startParam;
 
       return `
         <iframe class="hover-preview-frame" style="pointer-events:none;" src="${ytEmbedSrc}" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
@@ -267,13 +287,15 @@ const ytEmbedSrc =
       const frame = thumbBox.querySelector('.hover-preview-frame');
       if (!frame) return;
 
+      const effectiveMuted = window.isPreviewMuted || !hasUserInteracted;
+
       if (frame.tagName === 'IFRAME') {
         let revealed = false;
         const reveal = () => {
           if (revealed) return;
           revealed = true;
           setTimeout(() => frame.classList.add('is-ready'), 350);
-          setTimeout(() => syncFrameAudio(frame, window.isPreviewMuted), 800);
+          setTimeout(() => syncFrameAudio(frame, effectiveMuted), 700);
         };
         frame.addEventListener('load', reveal, { once: true });
         setTimeout(reveal, 1200);
@@ -299,7 +321,7 @@ const ytEmbedSrc =
           'playing',
           () => {
             frame.classList.add('is-ready');
-            syncFrameAudio(frame, window.isPreviewMuted);
+            syncFrameAudio(frame, effectiveMuted);
           },
           { once: true }
         );
@@ -334,6 +356,7 @@ const ytEmbedSrc =
         e.preventDefault();
         e.stopPropagation();
 
+        hasUserInteracted = true;
         window.isPreviewMuted = !window.isPreviewMuted;
         const icon = muteBtn.querySelector('i');
         if (icon) {
@@ -365,6 +388,7 @@ const ytEmbedSrc =
   window.saveCurrentPreviewProgress = saveCurrentPreviewProgress;
   window.buildPreviewHtml = buildPreviewHtml;
 })();
+
 
  
        function loadSuggestedVideos(currentVideoId) {
