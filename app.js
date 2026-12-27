@@ -158,7 +158,7 @@ function syncFrameAudio(frame, shouldMute) {
         activeVideoKey = null;
     }
 
-   function buildPreviewHtml(ytId, videoUrl, startSec = 0) {
+  function buildPreviewHtml(ytId, videoUrl, startSec = 0) {
     const isMuted = typeof getIsPreviewMuted === 'function' ? getIsPreviewMuted() : true;
     const muteIcon = isMuted ? 'fa-volume-mute' : 'fa-volume-up';
     const muteBtnHtml = `
@@ -169,7 +169,7 @@ function syncFrameAudio(frame, shouldMute) {
 
     if (ytId) {
         const startParam = startSec > 0 ? `&start=${startSec}` : '';
-        const ytEmbedSrc = 'https://youtube.com' + ytId + '?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' + startParam;
+        const ytEmbedSrc = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1${startParam}`;
         return `
             <iframe class="hover-preview-frame"
                 src="${ytEmbedSrc}"
@@ -222,7 +222,7 @@ function stopAndRemovePreview(card) {
 }
 
 // ---- بدء المعاينة ----
-function startCardPreview(card, delay = 10) {
+function startCardPreview(card, delay = 300) {
     if (!card || card === getActivePreviewCard()) return;
 
     clearTimeout(getPreviewDelayTimer());
@@ -254,34 +254,53 @@ function startCardPreview(card, delay = 10) {
         if (typeof videos !== 'undefined' && Array.isArray(videos)) {
             foundVideo = cardId
                 ? videos.find(v => v.id === cardId)
-                : videos.find(v => v.thumbnail === imgSrc);
+                : videos.find(v => {
+                    if (!v.thumbnail) return false;
+                    if (v.thumbnail === imgSrc) return true;
+                    try {
+                        return new URL(v.thumbnail, location.origin).href === imgSrc;
+                    } catch {
+                        return false;
+                    }
+                });
         }
 
         if (foundVideo) {
             const url = foundVideo.url || foundVideo.videoUrl || '';
             const isYouTube =
                 foundVideo.platform === 'youtube' ||
-                url.includes('youtube.com') || url.includes('youtu.be');
+                url.includes('youtube.com') ||
+                url.includes('youtu.be');
+
             if (isYouTube) {
-                ytId = typeof extractYouTubeId === 'function'
-                    ? (extractYouTubeId(foundVideo.videoId) || extractYouTubeId(url))
-                    : (foundVideo.videoId || (url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop().split('?')[0]));
+                if (typeof extractYouTubeId === 'function') {
+                    ytId = extractYouTubeId(foundVideo.videoId) || extractYouTubeId(url);
+                } else {
+                    ytId = foundVideo.videoId || null;
+                    if (!ytId) {
+                        const m = url.match(/(?:[?&]v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/);
+                        ytId = m ? m[1] : null;
+                    }
+                }
             } else {
                 videoUrl = typeof normalizeCloudinaryUrl === 'function'
                     ? normalizeCloudinaryUrl(url)
-                    : url.replace(/\.(jpg|jpeg|png|webp)$/i, '.mp4').replace('/upload/', '/upload/q_auto:low,w_480/');
+                    : url.replace(/\.(jpg|jpeg|png|webp)$/i, '.mp4')
+                         .replace('/upload/', '/upload/q_auto:low,w_480/');
             }
-         } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
-                const ytMatch = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
-                if (ytMatch) ytId = ytMatch[1];
-            }
+        } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
+            const ytMatch = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
+            if (ytMatch) ytId = ytMatch[1];
+        }
 
         const videoKey = ytId || videoUrl;
         if (!videoKey || thumbBox.querySelector('.hover-preview-frame')) return;
 
-        const savedSeconds = (typeof previewProgressMap !== 'undefined' && previewProgressMap[videoKey]) || 0;
-        if (typeof activeVideoKey !== 'undefined') activeVideoKey = videoKey;
-        if (typeof previewStartTime !== 'undefined') previewStartTime = Date.now();
+        const savedSeconds =
+            (typeof previewProgressMap !== 'undefined' && previewProgressMap[videoKey]) || 0;
+
+        activeVideoKey = videoKey;
+        previewStartTime = Date.now();
 
         thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl, savedSeconds));
 
@@ -291,7 +310,10 @@ function startCardPreview(card, delay = 10) {
         const currentMuted = typeof getIsPreviewMuted === 'function' ? getIsPreviewMuted() : true;
 
         if (frame.tagName === 'IFRAME') {
+            let revealed = false;
             const reveal = () => {
+                if (revealed) return;
+                revealed = true;
                 setTimeout(() => frame.classList.add('is-ready'), 350);
                 setTimeout(() => {
                     if (typeof window.syncFrameAudio === 'function') {
@@ -302,21 +324,21 @@ function startCardPreview(card, delay = 10) {
             frame.addEventListener('load', reveal, { once: true });
             setTimeout(reveal, 1200);
         } else {
-            // إعداد فيديو Cloudinary
             frame.addEventListener('loadedmetadata', () => {
+                if (!Number.isFinite(frame.duration)) return;
                 if (savedSeconds > 0 && savedSeconds < frame.duration) {
                     frame.currentTime = savedSeconds;
                 }
             }, { once: true });
 
             frame.addEventListener('timeupdate', () => {
-                if (typeof previewProgressMap !== 'undefined' && typeof activeVideoKey !== 'undefined' && activeVideoKey === videoKey) {
-                    previewProgressMap[videoKey] = Math.floor(frame.currentTime);
-                    if (typeof previewStartTime !== 'undefined') previewStartTime = 0;
-                }
+                if (typeof previewProgressMap === 'undefined') return;
+                if (activeVideoKey !== videoKey) return;
+                previewProgressMap[videoKey] = Math.floor(frame.currentTime);
+                // NOTE: intentionally not resetting previewStartTime here.
+                // If you meant "last active timestamp", set it to Date.now().
             });
 
-            // بدء التشغيل مكتوماً لتجاوز قيود المتصفح ثم تطبيق حالة الصوت
             frame.muted = true;
             frame.addEventListener('playing', () => {
                 frame.classList.add('is-ready');
@@ -1200,27 +1222,40 @@ if (activePreviewCard) {
 }
 
  
-  function getVideoEmbedUrl(video) {
+ function getVideoEmbedUrl(video) {
     if (!video) return 'about:blank';
+
     if (video.platform === 'youtube' && video.videoId) {
-        return 'https://youtube.com' + video.videoId + '?autoplay=1&enablejsapi=1';
+        return `https://www.youtube.com/embed/${video.videoId}?autoplay=1&enablejsapi=1`;
     }
+
     if (video.platform === 'cloudinary' && video.url) {
         return video.url;
     }
+
     if (video.url) {
         const url = video.url;
         let id = null;
-        if (url.includes('youtube.com')) id = url.split('v=')[1]?.split('&')[0];
-        else if (url.includes('youtu.be/')) id = url.split('youtu.be/')[1]?.split('?')[0];
-        else if (url.includes('youtube.com')) id = url.split('shorts/')[1]?.split('?')[0];
-        else if (url.includes('youtube.com')) return url;
-        if (id) return 'https://youtube.com' + id + '?autoplay=1&enablejsapi=1';
+
+        if (url.includes('youtu.be/')) {
+            id = url.split('youtu.be/')[1]?.split(/[?&#]/)[0];
+        } else if (url.includes('youtube.com/shorts/')) {
+            id = url.split('youtube.com/shorts/')[1]?.split(/[?&#]/)[0];
+        } else if (url.includes('youtube.com/embed/')) {
+            id = url.split('youtube.com/embed/')[1]?.split(/[?&#]/)[0];
+        } else if (url.includes('youtube.com')) {
+            id = url.split('v=')[1]?.split(/[?&#]/)[0];
+            if (!id) return url; // youtube.com but no recognizable video id
+        }
+
+        if (id) {
+            return `https://www.youtube.com/embed/${id}?autoplay=1&enablejsapi=1`;
+        }
         return url;
     }
+
     return 'about:blank';
 }
-
         function updateVideoPlayerData(video) {
 
             loadSuggestedVideos(video.id);
