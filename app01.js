@@ -100,24 +100,32 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
       send();
       setTimeout(send, 400);
       setTimeout(send, 1000);
-    } else if (frame.tagName === 'VIDEO') {
-      frame.muted = shouldMute;
-      if (!shouldMute) {
-        frame.volume = 1;
-        const p = frame.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {
-            // إذا منع المتصفح الصوت، نعيد الكتم ليستمر الفيديو بالعمل ولا يتوقف
-            frame.muted = true;
-            window.isPreviewMuted = true;
-            const icon = frame.parentElement?.querySelector('.preview-mute-btn i');
-            if (icon) icon.className = 'fas fa-volume-mute';
-            frame.play().catch(() => {});
-          });
-        }
-      }
+  // 1. داخل دالة syncFrameAudio:
+} else if (frame.tagName === 'VIDEO') {
+  frame.muted = shouldMute;
+  if (!shouldMute) {
+    frame.volume = 1;
+    // ننتظر جزءاً بسيطاً من الثانية بعد فك الكتم ثم نجبر الفيديو على الاستمرار
+    const playPromise = frame.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(() => {
+        // إذا منع المتصفح الصوت، نعيد الكتم فوراً ليستمر الفيديو بالعمل ولا يتجمد
+        frame.muted = true;
+frame.addEventListener(
+  'playing',
+  () => {
+    frame.classList.add('is-ready');
+    if (!effectiveMuted) {
+      setTimeout(() => {
+        syncFrameAudio(frame, false);
+      }, 100);
     }
-  }
+  },
+  { once: true }
+);
+
+frame.play().catch(() => {});
+
 
   // ---- حالة المعاينة ----
   const previewProgressMap = {};
