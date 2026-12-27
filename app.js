@@ -3451,7 +3451,28 @@ function formatViews(num) {
     }
     return views.toString();
 }
-
+function formatDate(dateString) {
+    if (!dateString) return '';
+    
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffSec = Math.floor(diffMs / 1000);
+    const diffMin = Math.floor(diffSec / 60);
+    const diffHour = Math.floor(diffMin / 60);
+    const diffDay = Math.floor(diffHour / 24);
+    
+  if (diffDay > 7) {
+    return date.toLocaleDateString('en-US');
+} else if (diffDay > 0) {
+    return `${diffDay} day${diffDay > 1 ? 's' : ''} ago`;
+} else if (diffHour > 0) {
+    return `${diffHour} hour${diffHour > 1 ? 's' : ''} ago`;
+} else if (diffMin > 0) {
+    return `${diffMin} min${diffMin > 1 ? 's' : ''} ago`;
+} else {
+    return 'Just now';
+}
  
 
 
