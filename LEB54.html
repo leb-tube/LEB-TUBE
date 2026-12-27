@@ -3020,37 +3020,116 @@ function syncFrameAudio(frame, shouldMute) {
         }
     }
 }
-// ذاكرة مؤقتة لحفظ الثانية التي وصل إليها كل فيديو (تبقى طوال الجلسة)
+/* ============================================================
+   ذاكرة مؤقتة لحفظ الثانية التي وصل إليها كل فيديو (طوال الجلسة)
+   + إصلاح روابط يوتيوب و Cloudinary
+   ============================================================ */
+
+// ---- الحالة المشتركة (معرّفة هنا لضمان عدم الاعتماد على ملف آخر) ----
 const previewProgressMap = {};
 let previewStartTime = 0;
 let activeVideoKey = null;
+let activePreviewCard = null;
+let previewDelayTimer = null;
+let isPreviewMuted = false;
 
-// دالة مساعدة لحفظ الوقت المنقضي قبل إغلاق المعاينة
+// ---- دوال مساعدة ----
+
+// استخراج معرّف يوتيوب بشكل صحيح من جميع أشكال الروابط
+function extractYouTubeId(input) {
+    if (!input || typeof input !== 'string') return null;
+    const s = input.trim();
+
+    // إن كان مجرد معرّف (11 حرفاً)
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+
+    try {
+        const u = new URL(s);
+
+        // youtu.be/ID
+        if (u.hostname === 'youtu.be') {
+            const id = u.pathname.slice(1).split('/')[0];
+            return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+        }
+
+        // youtube.com/watch?v=ID
+        const v = u.searchParams.get('v');
+        if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+
+        // youtube.com/embed/ID  |  /shorts/ID  |  /live/ID  |  /v/ID
+        const m = u.pathname.match(/\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{11})/);
+        if (m) return m[1];
+    } catch (_) {
+        // ليس URL صالحاً — جرّب regex
+        const m = s.match(/(?:v=|\/)([A-Za-z0-9_-]{11})(?:[&?/]|$)/);
+        if (m) return m[1];
+    }
+    return null;
+}
+
+// تحويل رابط Cloudinary (صورة أو فيديو) إلى نسخة فيديو خفيفة قابلة للتشغيل
+function normalizeCloudinaryUrl(url) {
+    if (!url || !url.includes('cloudinary.com')) return url;
+
+    // افصل query string
+    const qIndex = url.indexOf('?');
+    const base = qIndex === -1 ? url : url.slice(0, qIndex);
+    const query = qIndex === -1 ? '' : url.slice(qIndex);
+
+    // استبدل الامتداد الصوري بامتداد فيديو
+    let fixed = base.replace(/\.(jpg|jpeg|png|webp|gif)$/i, '.mp4');
+
+    // أدخل تحويلات الأداء بعد /upload/ (فقط إن لم تكن موجودة مسبقاً)
+    if (!/\/upload\/[^/]*q_auto/.test(fixed)) {
+        fixed = fixed.replace('/upload/', '/upload/q_auto:low,w_480/');
+    }
+
+    return fixed + query;
+}
+
+// تنظيف رابط فيديو عادي للاستخدام الآمن داخل HTML
+function escapeAttr(s) {
+    return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+// حفظ الوقت المنقضي (يُستخدم فقط لمسارات يوتيوب حيث لا يتوفر timeupdate)
 function saveCurrentPreviewProgress() {
     if (activeVideoKey && previewStartTime > 0) {
         const elapsedSeconds = Math.floor((Date.now() - previewStartTime) / 1000);
         if (elapsedSeconds > 0) {
-            previewProgressMap[activeVideoKey] = (previewProgressMap[activeVideoKey] || 0) + elapsedSeconds;
+            previewProgressMap[activeVideoKey] =
+                (previewProgressMap[activeVideoKey] || 0) + elapsedSeconds;
         }
     }
     previewStartTime = 0;
     activeVideoKey = null;
 }
 
-// 1. توليد مشغل المعاينة مع تمرير ثانية البداية (startTime)
+// ---- 1. توليد HTML للمشغل ----
+
 function buildPreviewHtml(ytId, videoUrl, startTime = 0) {
     const iconClass = isPreviewMuted ? 'fa-volume-mute' : 'fa-volume-up';
 
     if (ytId) {
         const origin = encodeURIComponent(window.location.origin);
         const startParam = startTime > 0 ? `&start=${startTime}` : '';
-        const params = `?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${ytId}${startParam}&enablejsapi=1&origin=${origin}`;
+
+        // ✅ الرابط الصحيح: youtube.com/embed/ID
+        const params =
+            `?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0` +
+            `&playsinline=1&loop=1&playlist=${ytId}` +
+            `${startParam}&enablejsapi=1&origin=${origin}`;
 
         return `
             <iframe class="hover-preview-frame"
-                src="https://youtube.com{ytId}${params}"
+                src="https://www.youtube.com/embed/${ytId}${params}"
                 frameborder="0"
-                allow="autoplay; encrypted-media"
+                allow="autoplay; encrypted-media; picture-in-picture"
+                referrerpolicy="strict-origin-when-cross-origin"
                 allowfullscreen>
             </iframe>
             <button type="button" class="preview-mute-btn" title="تشغيل/كتم الصوت">
@@ -3058,10 +3137,11 @@ function buildPreviewHtml(ytId, videoUrl, startTime = 0) {
             </button>
         `;
     }
+
     if (videoUrl) {
         return `
             <video class="hover-preview-frame"
-                src="${videoUrl}"
+                src="${escapeAttr(videoUrl)}"
                 muted
                 loop
                 playsinline
@@ -3073,17 +3153,22 @@ function buildPreviewHtml(ytId, videoUrl, startTime = 0) {
             </button>
         `;
     }
+
     return '';
 }
 
-// 2. دالة بدء المعاينة مع استرجاع آخر ثانية توقف عندها الفيديو
+// ---- 2. بدء المعاينة مع استرجاع آخر ثانية ----
+
 function startCardPreview(card, delay = 10) {
     if (!card || card === activePreviewCard) return;
 
     clearTimeout(previewDelayTimer);
+
     if (activePreviewCard) {
-        saveCurrentPreviewProgress(); // حفظ وقت الفيديو السابق قبل إغلاقه
-        activePreviewCard.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
+        saveCurrentPreviewProgress();
+        activePreviewCard
+            .querySelectorAll('.hover-preview-frame, .preview-mute-btn')
+            .forEach(el => el.remove());
         activePreviewCard = null;
     }
 
@@ -3110,92 +3195,95 @@ function startCardPreview(card, delay = 10) {
 
         if (foundVideo) {
             const url = foundVideo.url || foundVideo.videoUrl || '';
-            const isYouTube = foundVideo.platform === 'youtube' ||
-                              url.includes('youtube.com') ||
-                              url.includes('youtu.be');
+            const isYouTube =
+                foundVideo.platform === 'youtube' ||
+                url.includes('youtube.com') ||
+                url.includes('youtu.be');
 
             if (isYouTube) {
-                ytId = foundVideo.videoId || (url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop().split('?')[0]);
+                // ✅ يستخدم الدالة الموحّدة
+                ytId = extractYouTubeId(foundVideo.videoId) || extractYouTubeId(url);
             } else {
-                videoUrl = url;
-                if (videoUrl.includes('cloudinary.com')) {
-                    videoUrl = videoUrl
-                        .replace(/\.(jpg|jpeg|png|webp)$/i, '.mp4')
-                        .replace('/upload/', '/upload/q_auto:low,w_480/');
-                }
+                videoUrl = normalizeCloudinaryUrl(url);
             }
         } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
-            const ytMatch = imgSrc.match(/\/vi\/([^\/]+)\//);
+            // من صورة مصغّرة: .../vi/ID/...
+            const ytMatch = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
             if (ytMatch) ytId = ytMatch[1];
         }
 
         const videoKey = ytId || videoUrl;
-        if (videoKey && !thumbBox.querySelector('.hover-preview-frame')) {
-            const savedSeconds = previewProgressMap[videoKey] || 0;
-            activeVideoKey = videoKey;
-            previewStartTime = Date.now();
+        if (!videoKey || thumbBox.querySelector('.hover-preview-frame')) return;
 
-            thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl, savedSeconds));
+        const savedSeconds = previewProgressMap[videoKey] || 0;
+        activeVideoKey = videoKey;
+        previewStartTime = Date.now();
 
-            const frame = thumbBox.querySelector('.hover-preview-frame');
-            if (frame) {
-                const showFrameAndSync = () => {
-                    setTimeout(() => {
-                        if (frame) frame.classList.add('is-ready');
-                    }, 350);
-                    setTimeout(() => syncFrameAudio(frame, isPreviewMuted), 800);
-                };
+        thumbBox.insertAdjacentHTML(
+            'beforeend',
+            buildPreviewHtml(ytId, videoUrl, savedSeconds)
+        );
 
-                if (frame.tagName === 'IFRAME') {
-                    frame.addEventListener('load', showFrameAndSync, { once: true });
-                    setTimeout(showFrameAndSync, 1200);
-                } else {
-                    // لفيديوهات Cloudinary: نضبط currentTime بدقة على الثانية المحفوظة
-                    frame.addEventListener('loadedmetadata', () => {
-                        if (savedSeconds > 0 && savedSeconds < frame.duration) {
-                            frame.currentTime = savedSeconds;
-                        }
-                    }, { once: true });
+        const frame = thumbBox.querySelector('.hover-preview-frame');
+        if (!frame) return;
 
-                    // تحديث الوقت الفعلي بدقة أثناء المشاهدة
-                    frame.addEventListener('timeupdate', () => {
-                        if (activeVideoKey === videoKey) {
-                            previewProgressMap[videoKey] = Math.floor(frame.currentTime);
-                            previewStartTime = 0; // نعتمد على timeupdate الأدق بدلاً من حساب الوقت
-                        }
-                    });
-
-                    frame.muted = true;
-                    frame.addEventListener('playing', () => {
-                        frame.classList.add('is-ready');
-                        if (!isPreviewMuted) {
-                            frame.muted = false;
-                            frame.volume = 1;
-                        }
-                    }, { once: true });
-
-                    frame.play().catch(() => {
-                        frame.muted = true;
-                        frame.play().catch(() => {});
-                    });
+        if (frame.tagName === 'IFRAME') {
+            // يوتيوب: نعتمد على وقت الحائط لتخزين التقدم
+            const reveal = () => {
+                setTimeout(() => frame.classList.add('is-ready'), 350);
+                setTimeout(() => {
+                    if (typeof syncFrameAudio === 'function') {
+                        syncFrameAudio(frame, isPreviewMuted);
+                    }
+                }, 800);
+            };
+            frame.addEventListener('load', reveal, { once: true });
+            setTimeout(reveal, 1200); // fallback
+        } else {
+            // <video>: استرجاع دقيق عبر currentTime وتحديث لحظي
+            frame.addEventListener('loadedmetadata', () => {
+                if (savedSeconds > 0 && savedSeconds < frame.duration) {
+                    frame.currentTime = savedSeconds;
                 }
-            }
+            }, { once: true });
+
+            frame.addEventListener('timeupdate', () => {
+                if (activeVideoKey === videoKey) {
+                    previewProgressMap[videoKey] = Math.floor(frame.currentTime);
+                    previewStartTime = 0; // نعتمد على timeupdate (أدق)
+                }
+            });
+
+            frame.muted = true;
+            frame.addEventListener('playing', () => {
+                frame.classList.add('is-ready');
+                if (!isPreviewMuted) {
+                    frame.muted = false;
+                    frame.volume = 1;
+                }
+            }, { once: true });
+
+            frame.play().catch(() => {
+                frame.muted = true;
+                frame.play().catch(() => {});
+            });
         }
     }, delay);
 }
 
-// 3. حفظ التقدم عند مغادرة الماوس للبطاقة
+// ---- 3. حفظ التقدم عند مغادرة الماوس ----
+
 document.addEventListener('mouseout', (e) => {
     if (!activePreviewCard) return;
     if (!activePreviewCard.contains(e.relatedTarget)) {
         clearTimeout(previewDelayTimer);
         saveCurrentPreviewProgress();
-        activePreviewCard.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
+        activePreviewCard
+            .querySelectorAll('.hover-preview-frame, .preview-mute-btn')
+            .forEach(el => el.remove());
         activePreviewCard = null;
     }
 });
-
-
 // 2. مستمع عام لتمرير الماوس (نسخة سريعة بدون شاشة سوداء)
 let activePreviewCard = null;
 let previewDelayTimer = null;
