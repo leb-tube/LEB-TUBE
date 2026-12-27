@@ -3020,7 +3020,7 @@ function syncFrameAudio(frame, shouldMute) {
         }
     }
 }
-/* ============================================================
+ /* ============================================================
    معاينة الفيديو عند المرور + حفظ آخر ثانية (نسخة موحّدة)
    ⚠️ هذا الملف يستبدل الملف القديم — لا تحمّل الاثنين معاً
    ============================================================ */
@@ -3028,7 +3028,7 @@ function syncFrameAudio(frame, shouldMute) {
 (function () {
     'use strict';
 
-    // ---- حالة داخلية (لا تتعارض مع أي شيء خارجي) ----
+    // ---- حالة داخلية ----
     const previewProgressMap = {};
     let previewStartTime = 0;
     let activeVideoKey = null;
@@ -3087,7 +3087,7 @@ function syncFrameAudio(frame, shouldMute) {
     }
 
     function buildPreviewHtml(ytId, videoUrl, startTime = 0) {
-        const iconClass = isPreviewMuted ? 'fa-volume-mute' : 'fa-volume-up';
+        const iconClass = getIsPreviewMuted() ? 'fa-volume-mute' : 'fa-volume-up';
 
         if (ytId) {
             const origin = encodeURIComponent(window.location.origin);
@@ -3121,22 +3121,19 @@ function syncFrameAudio(frame, shouldMute) {
         return '';
     }
 
-    // ---- دوال مشتركة مع الملف الآخر (activePreviewCard, previewDelayTimer,
-    //      isPreviewMuted) — تُقرأ من النطاق العام إن وُجدت، وإلا نُنشئها ----
+    // ---- حالة مشتركة تُقرأ من window إن وُجدت ----
     function getActivePreviewCard() {
         return (typeof window.activePreviewCard !== 'undefined')
             ? window.activePreviewCard : null;
     }
-    function setActivePreviewCard(v) {
-        if (typeof window !== 'undefined') window.activePreviewCard = v;
-    }
+    function setActivePreviewCard(v) { window.activePreviewCard = v; }
+
     function getPreviewDelayTimer() {
         return (typeof window.previewDelayTimer !== 'undefined')
             ? window.previewDelayTimer : null;
     }
-    function setPreviewDelayTimer(v) {
-        if (typeof window !== 'undefined') window.previewDelayTimer = v;
-    }
+    function setPreviewDelayTimer(v) { window.previewDelayTimer = v; }
+
     function getIsPreviewMuted() {
         return (typeof window.isPreviewMuted !== 'undefined')
             ? window.isPreviewMuted : false;
@@ -3262,7 +3259,7 @@ function syncFrameAudio(frame, shouldMute) {
         }
     });
 
-    // ---- تصدير الدوال للنطاق العام حتى يعمل الملف الآخر معها ----
+    // ---- تصدير الدوال ----
     window.startCardPreview = startCardPreview;
     window.saveCurrentPreviewProgress = saveCurrentPreviewProgress;
     window.buildPreviewHtml = buildPreviewHtml;
