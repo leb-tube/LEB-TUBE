@@ -321,21 +321,19 @@ function syncFrameAudio(frame, shouldMute) {
     // ---- حفظ التقدم عند مغادرة البطاقة ----
     document.addEventListener('mouseout', (e) => {
         const prev = getActivePreviewCard();
-        if (!prev) return;
-        if (!prev.contains(e.relatedTarget)) {
-            clearTimeout(getPreviewDelayTimer());
+        if (prev) {
             saveCurrentPreviewProgress();
+            prev.querySelectorAll('video.hover-preview-frame').forEach(v => {
+                v.pause();
+                v.muted = true;
+                v.src = '';
+            });
             prev.querySelectorAll('.hover-preview-frame, .preview-mute-btn')
                 .forEach(el => el.remove());
             setActivePreviewCard(null);
         }
     });
-
-    // ---- تصدير الدوال ----
-    window.startCardPreview = startCardPreview;
-    window.saveCurrentPreviewProgress = saveCurrentPreviewProgress;
-    window.buildPreviewHtml = buildPreviewHtml;
-})();
+ 
 // 2. مستمع عام لتمرير الماوس (نسخة سريعة بدون شاشة سوداء)
 let activePreviewCard = null;
 let previewDelayTimer = null;
@@ -3175,96 +3173,6 @@ async function toggleDislike() {
     dislikeBtn.classList.toggle('active', !alreadyDisliked);
     dislikeBtn.querySelector('i').className = alreadyDisliked ? 'far fa-thumbs-down' : 'fas fa-thumbs-down';
 }
-// قسم الماوس //
-function startCardPreview(card, delay = 10) {
-    if (!card || card === activePreviewCard) return;
-
-    clearTimeout(previewDelayTimer);
-if (activePreviewCard) {
-    stopAndRemovePreview(activePreviewCard);
-    activePreviewCard = null;
-}
-
-    activePreviewCard = card;
-    const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
-    if (!thumbBox) return;
-
-    previewDelayTimer = setTimeout(() => {
-        if (activePreviewCard !== card) return;
-
-        const img = thumbBox.querySelector('img');
-        const imgSrc = img ? img.src : '';
-        const cardId = card.getAttribute('data-video-id');
-
-        let ytId = null;
-        let videoUrl = '';
-
-        // 1. البحث في مصفوفة videos لمعرفة نوع الفيديو الحقيقي
-        let foundVideo = null;
-        if (typeof videos !== 'undefined' && Array.isArray(videos)) {
-            foundVideo = cardId
-                ? videos.find(v => v.id === cardId)
-                : videos.find(v => v.thumbnail === imgSrc);
-        }
-
-        if (foundVideo) {
-            const url = foundVideo.url || foundVideo.videoUrl || '';
-            const isYouTube = foundVideo.platform === 'youtube' ||
-                              url.includes('youtube.com') ||
-                              url.includes('youtu.be');
-
-            if (isYouTube) {
-                ytId = foundVideo.videoId || (url.includes('v=') ? url.split('v=')[1].split('&')[0] : url.split('/').pop().split('?')[0]);
-            } else {
-                // فيديو Cloudinary أو ملف مباشر: تجاهل videoId واستخدم الرابط المباشر
-                videoUrl = url;
-               // داخل startCardPreview عند تجهيز رابط Cloudinary
-if (videoUrl.includes('cloudinary.com')) {
-    videoUrl = videoUrl
-        .replace(/\.(jpg|jpeg|png|webp)$/i, '.mp4')
-        .replace('/upload/', '/upload/q_auto:low,w_480/');
-}
-
-            }
-        } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
-            // خطة احتياطية ليوتيوب فقط إذا كانت الصورة من سيرفرات يوتيوب
-            const ytMatch = imgSrc.match(/\/vi\/([^\/]+)\//);
-            if (ytMatch) ytId = ytMatch[1];
-        }
-
-        if ((ytId || videoUrl) && !thumbBox.querySelector('.hover-preview-frame')) {
-            thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl));
-
-            const frame = thumbBox.querySelector('.hover-preview-frame');
-            if (frame) {
-                const showFrameAndSync = () => {
-                    setTimeout(() => {
-                        if (frame) frame.classList.add('is-ready');
-                    }, 350);
-                    setTimeout(() => syncFrameAudio(frame, isPreviewMuted), 800);
-                };
-
-                if (frame.tagName === 'IFRAME') {
-                    frame.addEventListener('load', showFrameAndSync, { once: true });
-                    setTimeout(showFrameAndSync, 1200);
-                } else {
-                    // تشغيل فيديو Cloudinary المباشر وإظهاره فور بدء الإطارات
-                    frame.addEventListener('playing', () => frame.classList.add('is-ready'), { once: true });
-                    frame.play().catch(() => {});
-                    syncFrameAudio(frame, isPreviewMuted);
-                }
-            }
-        }
-    }, delay);
-}
-
-
-// 1. للكمبيوتر (أجهزة الماوس)
-document.addEventListener('mouseover', (e) => {
-    if (window.matchMedia('(hover: none)').matches) return;
-    const card = e.target.closest('.video-card, .suggested-video');
-    if (card) startCardPreview(card, 10);
-});
 
 // 2. للهاتف والتابلت (تشغيل البطاقة الظاهرة في منتصف الشاشة أثناء التمرير)
 let mobileScrollTimer = null;
