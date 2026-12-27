@@ -391,9 +391,12 @@ document.addEventListener('click', (e) => {
 }, true);
 
 // تصدير الدوال للاستخدام العام
-window.startCardPreview = startCardPreview;
-window.stopAndRemovePreview = stopAndRemovePreview;
-
+ 
+    window.stopAndRemovePreview = stopAndRemovePreview;
+    window.startCardPreview = startCardPreview;
+    window.saveCurrentPreviewProgress = saveCurrentPreviewProgress;
+    window.buildPreviewHtml = buildPreviewHtml;
+})();
 
 // 2. مستمع عام لتمرير الماوس (نسخة سريعة بدون شاشة سوداء)
 let activePreviewCard = null;
