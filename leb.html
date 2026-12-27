@@ -4474,27 +4474,35 @@ attachHoverPreview(videoCard, '.video-thumbnail', video);
   
 
 async function addVideo() {
-    if (!currentUser) {
+    // 1) التحقق من تسجيل الدخول
+    if (typeof currentUser === 'undefined' || !currentUser) {
         showMessage('addVideoMessage', 'يجب تسجيل الدخول لإضافة فيديو', 'error');
         return;
     }
 
+    // 2) قراءة الحقول بأمان
     const source = document.querySelector('input[name="videoSource"]:checked')?.value || 'youtube';
     const titleInput = document.querySelector('#addVideoModal #videoTitle') || document.getElementById('videoTitle');
-    const title = titleInput?.value.trim() || '';
-    const description = document.getElementById('videoDescription').value.trim();
-    const category = document.getElementById('videoCategory').value;
+    const title = (titleInput?.value ?? '').toString().trim();
+    const description = (document.getElementById('videoDescription')?.value ?? '').toString().trim();
+    const category = document.getElementById('videoCategory')?.value || 'general';
 
     if (!title) {
         showMessage('addVideoMessage', 'يرجى إدخال عنوان الفيديو', 'error');
         return;
     }
 
+    // 3) تعطيل الزر
     const addBtn = document.querySelector('#addVideoModal .btn-primary');
+    if (!addBtn) {
+        showMessage('addVideoMessage', 'تعذر العثور على زر الإضافة', 'error');
+        return;
+    }
     const originalText = addBtn.innerHTML;
     addBtn.disabled = true;
 
     try {
+        // 4) البيانات الأساسية
         let videoData = {
             title,
             description,
@@ -4508,56 +4516,66 @@ async function addVideo() {
             duration: '--:--'
         };
 
+        // 5) حسب المصدر
         if (source === 'youtube') {
-            const url = document.getElementById('videoUrl').value.trim();
+            const url = (document.getElementById('videoUrl')?.value ?? '').trim();
             if (!url) throw new Error('يرجى إدخال رابط YouTube');
 
-            const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+            const ytMatch = url.match(
+                /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+            );
             const videoId = ytMatch ? ytMatch[1] : null;
             if (!videoId) throw new Error('رابط YouTube غير صالح');
 
             videoData = {
                 ...videoData,
-                url,
+                url: `https://www.youtube.com/watch?v=${videoId}`,
                 videoId,
                 platform: 'youtube',
-                thumbnail: `https://youtube.com{videoId}/hqdefault.jpg`
+                thumbnail: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
             };
 
-        } else { // الرفع إلى Boomstream عبر TUS
+        } else { // Cloudinary
             const fileInput = document.getElementById('videoFileInput');
-            const file = fileInput.files[0];
+            const file = fileInput?.files?.[0];
             if (!file) throw new Error('يرجى اختيار ملف فيديو');
             if (!file.type.startsWith('video/')) throw new Error('الملف المختار ليس فيديو');
 
             const progressEl = document.getElementById('videoUploadProgress');
             addBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع...';
-            showMessage('addVideoMessage', 'جاري رفع الفيديو إلى Boomstream...', 'info');
+            showMessage('addVideoMessage', 'جاري رفع الفيديو إلى Cloudinary...', 'info');
 
-            const result = await uploadToBoomstreamTUS(file, title, (percent) => {
+            const result = await uploadToCloudinary(file, (percent) => {
                 if (progressEl) progressEl.textContent = `نسبة الرفع: ${percent}%`;
                 addBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${percent}%`;
             });
 
+            const durationText = result.duration
+                ? `${Math.floor(result.duration / 60)}:${String(Math.floor(result.duration % 60)).padStart(2, '0')}`
+                : '--:--';
+
             videoData = {
                 ...videoData,
-                url: result.uploadUrl,
-                videoId: result.uploadId,
-                platform: 'boomstream',
-                thumbnail: 'https://placehold.co',
-                resourceType: 'video'
+                url: result.secureUrl,
+                videoId: result.publicId,
+                platform: 'cloudinary',
+                thumbnail: result.thumbnail,
+                resourceType: 'video',
+                duration: durationText
             };
         }
 
+        // 6) الحفظ في قاعدة البيانات
         const videoRef = database.ref('videos').push();
         await videoRef.set(videoData);
 
+        // 7) نجاح
         showMessage('addVideoMessage', 'تم رفع وإضافة الفيديو بنجاح!', 'success');
         setTimeout(() => {
             const progressEl = document.getElementById('videoUploadProgress');
             if (progressEl) progressEl.textContent = '';
-            closeAddVideoModal();
-            loadVideos();
+            if (typeof closeAddVideoModal === 'function') closeAddVideoModal();
+            if (typeof loadVideos === 'function') loadVideos();
         }, 1500);
 
     } catch (error) {
@@ -4568,7 +4586,6 @@ async function addVideo() {
         addBtn.disabled = false;
     }
 }
-
 
         function deleteVideo(videoId) {
             const video = videos.find(v => v.id === videoId);
