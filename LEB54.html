@@ -6630,43 +6630,7 @@ function renderLibraryChart(totalViews) {
     });
 }
 
-function showPage(pageId) {
-    const allPages = [
-        'home-page',
-        'trending-page',
-        'subscriptions-page',
-        'Maktaba-page',        // تمت الإضافة
-        'profile-page',
-        'liked-videos-page',
-        'my-videos-page',
-        'login-page',
-        'register-page'
-    ];
 
-    allPages.forEach(page => {
-        const pageElement = document.getElementById(page);
-        if (pageElement) {
-            pageElement.style.display = 'none';
-            pageElement.classList.remove('active');
-        }
-    });
-
-    const targetPage = document.getElementById(pageId);
-    if (targetPage) {
-        targetPage.style.display = 'block';
-        targetPage.classList.add('active');
-
-        if (pageId !== 'login-page' && pageId !== 'register-page') {
-            const mainContent = document.getElementById('mainContent');
-            if (mainContent) {
-                mainContent.style.display = 'block';
-            }
-        }
-    }
-
-    if (typeof closeUserDropdown === 'function') closeUserDropdown();
-    if (typeof closeNotifications === 'function') closeNotifications();
-}
 let viewsChartInstance = null;
 
 function createViewsChart() {
