@@ -135,7 +135,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
       frame.src = buildYouTubeEmbedUrl(ytId, shouldMute, currentSec);
     } else if (frame.tagName === 'VIDEO') {
       if (shouldMute) {
-        frame.muted = false;
+        frame.muted = true;
         frame.setAttribute('muted', '');
         if (frame.paused) frame.play().catch(() => {});
       } else {
@@ -148,7 +148,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
           p.catch(() => {
             frame.muted = true;
             frame.setAttribute('muted', '');
-            window.isPreviewMuted = false;
+            window.isPreviewMuted = true;
             const icon = frame.parentElement?.querySelector('.preview-mute-btn i');
             if (icon) icon.className = 'fas fa-volume-mute';
             frame.play().catch(() => {});
@@ -226,7 +226,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     if (!card) return;
     card.querySelectorAll('video.hover-preview-frame').forEach((v) => {
       v.pause();
-      v.muted = false;
+      v.muted = true;
       v.removeAttribute('src');
       v.load();
     });
@@ -315,18 +315,23 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
         const wantSound = !window.isPreviewMuted && hasEverInteracted;
 
         frame.addEventListener(
-          'loadedmetadata',
-          () => {
-            if (
-              Number.isFinite(frame.duration) &&
-              savedSeconds > 0 &&
-              savedSeconds < frame.duration
-            ) {
-              frame.currentTime = savedSeconds;
-            }
-          },
-          { once: true }
-        );
+         'loadedmetadata',
+  () => {
+    if (!Number.isFinite(frame.duration)) return;
+
+    // 1. تحديث شارة المدة على البطاقة إذا كانت '--:--'
+    const durationEl = card.querySelector('.video-duration');
+    if (durationEl && durationEl.textContent.trim() === '--:--') {
+      durationEl.textContent = formatDuration(frame.duration);
+    }
+
+    // 2. استكمال التشغيل من آخر ثانية محفوظة
+    if (savedSeconds > 0 && savedSeconds < frame.duration) {
+      frame.currentTime = savedSeconds;
+    }
+  },
+  { once: true }
+);
 
         frame.addEventListener('timeupdate', () => {
           if (activeVideoKey === videoKey) {
@@ -345,7 +350,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
           { once: true }
         );
 
-        frame.muted = false;
+        frame.muted = true;
         frame.play().catch(() => {});
       }
     }, delay);
