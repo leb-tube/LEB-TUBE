@@ -57,72 +57,10 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
  (function () {
   'use strict';
 
-  // ---- حالة الصوت والتفاعل المشتركة ----
-  if (typeof window.isPreviewMuted === 'undefined') {
-    window.isPreviewMuted = true;
-  }
-  let hasUserInteracted = false;
-
-  document.addEventListener(
-    'pointerdown',
-    () => {
-      hasUserInteracted = true;
-    },
-    { capture: true, once: true }
-  );
-
-  // ---- دالة مزامنة الصوت الموحدة (YouTube + Cloudinary) ----
-  function syncFrameAudio(frame, shouldMute) {
-    if (!frame) return;
-
-    if (frame.tagName === 'IFRAME') {
-      const win = frame.contentWindow;
-      if (!win) return;
-
-      const send = () => {
-        win.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
-        win.postMessage(
-          JSON.stringify({
-            event: 'command',
-            func: shouldMute ? 'mute' : 'unMute',
-            args: []
-          }),
-          '*'
-        );
-        if (!shouldMute) {
-          win.postMessage(
-            JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }),
-            '*'
-          );
-          win.postMessage(
-            JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
-            '*'
-          );
-        }
-      };
-
-      send();
-      setTimeout(send, 300);
-      setTimeout(send, 800);
-    } else if (frame.tagName === 'VIDEO') {
-      frame.muted = shouldMute;
-      if (!shouldMute) {
-        frame.volume = 1;
-        const playPromise = frame.play();
-        if (playPromise !== undefined) {
-          playPromise.catch(() => {
-            // إذا منع المتصفح الصوت، نعيد الكتم فوراً ليستمر الفيديو بالعمل ولا يتجمد
-            frame.muted = true;
-            window.isPreviewMuted = true;
-            const icon = frame.parentElement?.querySelector('.preview-mute-btn i');
-            if (icon) icon.className = 'fas fa-volume-mute';
-            frame.play().catch(() => {});
-          });
-        }
-      } else {
-        if (frame.paused) frame.play().catch(() => {});
-      }
-    }
+  // ---- تفضيل الصوت (مصدر وحيد للحقيقة) ----
+  // false = مكتوم (افتراضي لأسباب autoplay)
+  if (typeof window.previewSoundEnabled === 'undefined') {
+    window.previewSoundEnabled = false;
   }
 
   // ---- حالة المعاينة ----
@@ -130,6 +68,8 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
   let previewStartTime = 0;
   let activeVideoKey = null;
   let activeIsIframe = false;
+  let activePreviewCard = null;
+  let previewDelayTimer = null;
 
   // ---- دوال مساعدة ----
   function extractYouTubeId(input) {
@@ -165,12 +105,61 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     return fixed + query;
   }
 
+  // ---- مزامنة الصوت (YouTube + Cloudinary) ----
+  function syncFrameAudio(frame, shouldMute) {
+    if (!frame) return;
+
+    if (frame.tagName === 'IFRAME') {
+      const win = frame.contentWindow;
+      if (!win) return;
+
+      const sendCommand = () => {
+        win.postMessage(JSON.stringify({
+          event: 'command',
+          func: shouldMute ? 'mute' : 'unMute',
+          args: []
+        }), '*');
+
+        if (!shouldMute) {
+          win.postMessage(JSON.stringify({
+            event: 'command',
+            func: 'setVolume',
+            args: [100]
+          }), '*');
+        }
+      };
+
+      // نرسل listening مرة واحدة فقط
+      win.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
+
+      // retry لضمان وصول الأمر بعد جهوزية الـ iframe
+      sendCommand();
+      setTimeout(sendCommand, 300);
+      setTimeout(sendCommand, 800);
+
+    } else if (frame.tagName === 'VIDEO') {
+      if (shouldMute) {
+        frame.muted = true;
+      } else {
+        frame.muted = false;
+        frame.volume = 1;
+        if (frame.paused) {
+          frame.play().catch(() => {
+            // المتصفح رفض التشغيل بالصوت - نرجع للكتم ليبقى الفيديو يعمل
+            frame.muted = true;
+          });
+        }
+      }
+    }
+  }
+
+  // ---- حفظ تقدّم المعاينة (لـ YouTube فقط) ----
   function saveCurrentPreviewProgress() {
     if (activeVideoKey && activeIsIframe && previewStartTime > 0) {
-      const elapsedSeconds = Math.floor((Date.now() - previewStartTime) / 1000);
-      if (elapsedSeconds > 0) {
+      const elapsed = Math.floor((Date.now() - previewStartTime) / 1000);
+      if (elapsed > 0) {
         previewProgressMap[activeVideoKey] =
-          (previewProgressMap[activeVideoKey] || 0) + elapsedSeconds;
+          (previewProgressMap[activeVideoKey] || 0) + elapsed;
       }
     }
     previewStartTime = 0;
@@ -178,34 +167,34 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     activeIsIframe = false;
   }
 
+  // ---- بناء HTML للمعاينة ----
   function buildPreviewHtml(ytId, videoUrl, startSec = 0) {
-    const isYt = Boolean(ytId);
-    const startMuted = isYt ? true : window.isPreviewMuted || !hasUserInteracted;
-    const muteIcon = startMuted ? 'fa-volume-mute' : 'fa-volume-up';
-
+    const iconClass = window.previewSoundEnabled ? 'fa-volume-up' : 'fa-volume-mute';
     const muteBtnHtml = `
       <button type="button" class="preview-mute-btn" title="كتم / تشغيل الصوت">
-        <i class="fas ${muteIcon}"></i>
+        <i class="fas ${iconClass}"></i>
       </button>
     `;
 
     if (ytId) {
       const startParam = startSec > 0 ? '&start=' + startSec : '';
-      const baseYt = ['https://youtube.com', 'embed', ytId].join('/');
-      const ytEmbedSrc =
-        baseYt +
-        '?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' +
-        startParam;
+      const src =
+        'https://youtube.com/embed/' + ytId +
+        '?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0' +
+        '&playsinline=1&enablejsapi=1' + startParam;
 
       return `
-        <iframe class="hover-preview-frame" style="pointer-events:none;" src="${ytEmbedSrc}" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+        <iframe class="hover-preview-frame" style="pointer-events:none;"
+          src="${src}" frameborder="0"
+          allow="autoplay; encrypted-media" allowfullscreen></iframe>
         ${muteBtnHtml}
       `;
     }
 
     if (videoUrl) {
       return `
-        <video class="hover-preview-frame" style="pointer-events:none;" src="${videoUrl}" muted loop playsinline></video>
+        <video class="hover-preview-frame" style="pointer-events:none;"
+          src="${videoUrl}" muted loop playsinline></video>
         ${muteBtnHtml}
       `;
     }
@@ -221,26 +210,29 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
       v.removeAttribute('src');
       v.load();
     });
-    card.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach((el) => el.remove());
+    card.querySelectorAll('.hover-preview-frame, .preview-mute-btn')
+      .forEach((el) => el.remove());
   }
 
   // ---- بدء المعاينة ----
   function startCardPreview(card, delay = 300) {
-    if (!card || card === window.activePreviewCard) return;
+    if (!card || card === activePreviewCard) return;
 
-    clearTimeout(window.previewDelayTimer);
-    if (window.activePreviewCard) {
+    clearTimeout(previewDelayTimer);
+
+    if (activePreviewCard) {
       saveCurrentPreviewProgress();
-      stopAndRemovePreview(window.activePreviewCard);
-      window.activePreviewCard = null;
+      stopAndRemovePreview(activePreviewCard);
+      activePreviewCard = null;
     }
 
-    window.activePreviewCard = card;
     const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
     if (!thumbBox) return;
 
-    window.previewDelayTimer = setTimeout(() => {
-      if (window.activePreviewCard !== card) return;
+    activePreviewCard = card;
+
+    previewDelayTimer = setTimeout(() => {
+      if (activePreviewCard !== card) return;
 
       const img = thumbBox.querySelector('img');
       const imgSrc = img ? img.src : '';
@@ -276,9 +268,13 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
         } else {
           videoUrl = normalizeCloudinaryUrl(url);
         }
-      } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
-        const ytMatch = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
-        if (ytMatch) ytId = ytMatch[1];
+      }
+
+      // fallback: محاولة اكتشاف YouTube من الـ thumbnail حتى لو فشل foundVideo
+      if (!ytId && !videoUrl &&
+          (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com'))) {
+        const m = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
+        if (m) ytId = m[1];
       }
 
       const videoKey = ytId || videoUrl;
@@ -289,7 +285,10 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
       activeIsIframe = Boolean(ytId);
       previewStartTime = Date.now();
 
-      thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl, savedSeconds));
+      thumbBox.insertAdjacentHTML(
+        'beforeend',
+        buildPreviewHtml(ytId, videoUrl, savedSeconds)
+      );
       const frame = thumbBox.querySelector('.hover-preview-frame');
       if (!frame) return;
 
@@ -302,22 +301,22 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
         };
         frame.addEventListener('load', reveal, { once: true });
         setTimeout(reveal, 1200);
-      } else {
-        const effectiveMuted = window.isPreviewMuted || !hasUserInteracted;
 
-        frame.addEventListener(
-          'loadedmetadata',
-          () => {
-            if (
-              Number.isFinite(frame.duration) &&
-              savedSeconds > 0 &&
-              savedSeconds < frame.duration
-            ) {
-              frame.currentTime = savedSeconds;
-            }
-          },
-          { once: true }
-        );
+        // لو المستخدم مفعّل الصوت، نطلب unmute بعد تحميل الـ iframe
+        if (window.previewSoundEnabled) {
+          setTimeout(() => syncFrameAudio(frame, false), 400);
+        }
+      } else {
+        // HTML5 video
+        frame.addEventListener('loadedmetadata', () => {
+          if (
+            Number.isFinite(frame.duration) &&
+            savedSeconds > 0 &&
+            savedSeconds < frame.duration
+          ) {
+            frame.currentTime = savedSeconds;
+          }
+        }, { once: true });
 
         frame.addEventListener('timeupdate', () => {
           if (activeVideoKey === videoKey) {
@@ -325,19 +324,15 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
           }
         });
 
+        // نبدأ دائماً مكتومين لأسباب autoplay
         frame.muted = true;
-        frame.addEventListener(
-          'playing',
-          () => {
-            frame.classList.add('is-ready');
-            if (!effectiveMuted) {
-              setTimeout(() => {
-                syncFrameAudio(frame, false);
-              }, 100);
-            }
-          },
-          { once: true }
-        );
+
+        frame.addEventListener('playing', () => {
+          frame.classList.add('is-ready');
+          if (window.previewSoundEnabled) {
+            setTimeout(() => syncFrameAudio(frame, false), 100);
+          }
+        }, { once: true });
 
         frame.play().catch(() => {});
       }
@@ -352,55 +347,46 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
   });
 
   document.addEventListener('mouseout', (e) => {
-    if (!window.activePreviewCard) return;
-    if (!window.activePreviewCard.contains(e.relatedTarget)) {
-      clearTimeout(window.previewDelayTimer);
+    if (!activePreviewCard) return;
+    if (!activePreviewCard.contains(e.relatedTarget)) {
+      clearTimeout(previewDelayTimer);
       saveCurrentPreviewProgress();
-      stopAndRemovePreview(window.activePreviewCard);
-      window.activePreviewCard = null;
+      stopAndRemovePreview(activePreviewCard);
+      activePreviewCard = null;
     }
   });
 
-  document.addEventListener(
-    'click',
-    (e) => {
-      const muteBtn = e.target.closest('.preview-mute-btn');
-      if (muteBtn) {
-        e.preventDefault();
-        e.stopPropagation();
+  document.addEventListener('click', (e) => {
+    const muteBtn = e.target.closest('.preview-mute-btn');
+    if (muteBtn) {
+      e.preventDefault();
+      e.stopPropagation();
 
-        hasUserInteracted = true;
-        const card = muteBtn.closest('.video-card, .suggested-video');
-        const frame = card ? card.querySelector('.hover-preview-frame') : null;
-        const icon = muteBtn.querySelector('i');
+      // اقلب التفضيل
+      window.previewSoundEnabled = !window.previewSoundEnabled;
+      const shouldMute = !window.previewSoundEnabled;
 
-        const currentlyMuted = icon
-          ? icon.classList.contains('fa-volume-mute')
-          : window.isPreviewMuted;
-        const nextMuted = !currentlyMuted;
+      const card = muteBtn.closest('.video-card, .suggested-video');
+      const frame = card ? card.querySelector('.hover-preview-frame') : null;
+      const icon = muteBtn.querySelector('i');
 
-        if (frame && frame.tagName !== 'IFRAME') {
-          window.isPreviewMuted = nextMuted;
-        }
-
-        if (icon) {
-          icon.className = nextMuted ? 'fas fa-volume-mute' : 'fas fa-volume-up';
-        }
-
-        syncFrameAudio(frame, nextMuted);
-        return;
+      if (icon) {
+        icon.className = shouldMute ? 'fas fa-volume-mute' : 'fas fa-volume-up';
       }
 
-      const card = e.target.closest('.video-card, .suggested-video');
-      if (card) {
-        clearTimeout(window.previewDelayTimer);
-        saveCurrentPreviewProgress();
-        stopAndRemovePreview(card);
-        window.activePreviewCard = null;
-      }
-    },
-    true
-  );
+      syncFrameAudio(frame, shouldMute);
+      return;
+    }
+
+    // نقرة عامة على بطاقة - أوقف المعاينة
+    const card = e.target.closest('.video-card, .suggested-video');
+    if (card) {
+      clearTimeout(previewDelayTimer);
+      saveCurrentPreviewProgress();
+      stopAndRemovePreview(card);
+      activePreviewCard = null;
+    }
+  }, true);
 
   // ---- تصدير الدوال والمتغيرات ----
   window.previewProgressMap = previewProgressMap;
@@ -410,7 +396,6 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
   window.saveCurrentPreviewProgress = saveCurrentPreviewProgress;
   window.buildPreviewHtml = buildPreviewHtml;
 })();
-
 
  
        function loadSuggestedVideos(currentVideoId) {
