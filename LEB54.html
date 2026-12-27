@@ -2982,7 +2982,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
         }
 // متغير لحفظ تفضيل المستخدم للصوت (يُقرأ من localStorage ليبقى محفوظاً)
-let isPreviewMuted = localStorage.getItem('previewMuted') !== 'false';
+ let isPreviewMuted = true;
 
 // دالة مساعدة لإرسال أوامر الصوت ليوتيوب بأمان
 function syncFrameAudio(frame, shouldMute) {
@@ -3134,7 +3134,7 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
 
     isPreviewMuted = !isPreviewMuted;
-    localStorage.setItem('previewMuted', String(isPreviewMuted));
+    
 
     document.querySelectorAll('.preview-mute-btn').forEach(btn => {
         btn.innerHTML = isPreviewMuted
