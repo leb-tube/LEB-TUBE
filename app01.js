@@ -63,11 +63,15 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
   }
   let hasUserInteracted = false;
 
-  // تسجيل أي نقرة في الصفحة كتفاعل يسمح بالصوت لاحقاً
-  document.addEventListener('pointerdown', () => {
-    hasUserInteracted = true;
-  }, { capture: true, once: true });
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      hasUserInteracted = true;
+    },
+    { capture: true, once: true }
+  );
 
+  // ---- دالة مزامنة الصوت الموحدة (YouTube + Cloudinary) ----
   function syncFrameAudio(frame, shouldMute) {
     if (!frame) return;
 
@@ -98,34 +102,28 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
       };
 
       send();
-      setTimeout(send, 400);
-      setTimeout(send, 1000);
-  // 1. داخل دالة syncFrameAudio:
-} else if (frame.tagName === 'VIDEO') {
-  frame.muted = shouldMute;
-  if (!shouldMute) {
-    frame.volume = 1;
-    // ننتظر جزءاً بسيطاً من الثانية بعد فك الكتم ثم نجبر الفيديو على الاستمرار
-    const playPromise = frame.play();
-    if (playPromise !== undefined) {
-      playPromise.catch(() => {
-        // إذا منع المتصفح الصوت، نعيد الكتم فوراً ليستمر الفيديو بالعمل ولا يتجمد
-        frame.muted = true;
-frame.addEventListener(
-  'playing',
-  () => {
-    frame.classList.add('is-ready');
-    if (!effectiveMuted) {
-      setTimeout(() => {
-        syncFrameAudio(frame, false);
-      }, 100);
+      setTimeout(send, 300);
+      setTimeout(send, 800);
+    } else if (frame.tagName === 'VIDEO') {
+      frame.muted = shouldMute;
+      if (!shouldMute) {
+        frame.volume = 1;
+        const playPromise = frame.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(() => {
+            // إذا منع المتصفح الصوت، نعيد الكتم فوراً ليستمر الفيديو بالعمل ولا يتجمد
+            frame.muted = true;
+            window.isPreviewMuted = true;
+            const icon = frame.parentElement?.querySelector('.preview-mute-btn i');
+            if (icon) icon.className = 'fas fa-volume-mute';
+            frame.play().catch(() => {});
+          });
+        }
+      } else {
+        if (frame.paused) frame.play().catch(() => {});
+      }
     }
-  },
-  { once: true }
-);
-
-frame.play().catch(() => {});
-
+  }
 
   // ---- حالة المعاينة ----
   const previewProgressMap = {};
@@ -181,9 +179,10 @@ frame.play().catch(() => {});
   }
 
   function buildPreviewHtml(ytId, videoUrl, startSec = 0) {
-    // السماح بفتح الصوت فقط إذا تفاعل المستخدم مع الصفحة، وإلا نبدأ صامتاً لتجنب حظر Chrome
-    const effectiveMuted = window.isPreviewMuted || !hasUserInteracted;
-    const muteIcon = effectiveMuted ? 'fa-volume-mute' : 'fa-volume-up';
+    const isYt = Boolean(ytId);
+    const startMuted = isYt ? true : window.isPreviewMuted || !hasUserInteracted;
+    const muteIcon = startMuted ? 'fa-volume-mute' : 'fa-volume-up';
+
     const muteBtnHtml = `
       <button type="button" class="preview-mute-btn" title="كتم / تشغيل الصوت">
         <i class="fas ${muteIcon}"></i>
@@ -192,11 +191,10 @@ frame.play().catch(() => {});
 
     if (ytId) {
       const startParam = startSec > 0 ? '&start=' + startSec : '';
-      const muteParam = effectiveMuted ? '1' : '0';
       const baseYt = ['https://youtube.com', 'embed', ytId].join('/');
       const ytEmbedSrc =
         baseYt +
-        '?autoplay=1&mute=' + muteParam + '&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' +
+        '?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' +
         startParam;
 
       return `
@@ -295,23 +293,26 @@ frame.play().catch(() => {});
       const frame = thumbBox.querySelector('.hover-preview-frame');
       if (!frame) return;
 
-      const effectiveMuted = window.isPreviewMuted || !hasUserInteracted;
-
       if (frame.tagName === 'IFRAME') {
         let revealed = false;
         const reveal = () => {
           if (revealed) return;
           revealed = true;
           setTimeout(() => frame.classList.add('is-ready'), 350);
-          setTimeout(() => syncFrameAudio(frame, effectiveMuted), 700);
         };
         frame.addEventListener('load', reveal, { once: true });
         setTimeout(reveal, 1200);
       } else {
+        const effectiveMuted = window.isPreviewMuted || !hasUserInteracted;
+
         frame.addEventListener(
           'loadedmetadata',
           () => {
-            if (Number.isFinite(frame.duration) && savedSeconds > 0 && savedSeconds < frame.duration) {
+            if (
+              Number.isFinite(frame.duration) &&
+              savedSeconds > 0 &&
+              savedSeconds < frame.duration
+            ) {
               frame.currentTime = savedSeconds;
             }
           },
@@ -329,7 +330,11 @@ frame.play().catch(() => {});
           'playing',
           () => {
             frame.classList.add('is-ready');
-            syncFrameAudio(frame, effectiveMuted);
+            if (!effectiveMuted) {
+              setTimeout(() => {
+                syncFrameAudio(frame, false);
+              }, 100);
+            }
           },
           { once: true }
         );
@@ -365,15 +370,24 @@ frame.play().catch(() => {});
         e.stopPropagation();
 
         hasUserInteracted = true;
-        window.isPreviewMuted = !window.isPreviewMuted;
-        const icon = muteBtn.querySelector('i');
-        if (icon) {
-          icon.className = window.isPreviewMuted ? 'fas fa-volume-mute' : 'fas fa-volume-up';
-        }
-
         const card = muteBtn.closest('.video-card, .suggested-video');
         const frame = card ? card.querySelector('.hover-preview-frame') : null;
-        syncFrameAudio(frame, window.isPreviewMuted);
+        const icon = muteBtn.querySelector('i');
+
+        const currentlyMuted = icon
+          ? icon.classList.contains('fa-volume-mute')
+          : window.isPreviewMuted;
+        const nextMuted = !currentlyMuted;
+
+        if (frame && frame.tagName !== 'IFRAME') {
+          window.isPreviewMuted = nextMuted;
+        }
+
+        if (icon) {
+          icon.className = nextMuted ? 'fas fa-volume-mute' : 'fas fa-volume-up';
+        }
+
+        syncFrameAudio(frame, nextMuted);
         return;
       }
 
