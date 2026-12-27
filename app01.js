@@ -314,24 +314,18 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
       } else {
         const wantSound = !window.isPreviewMuted && hasEverInteracted;
 
-        frame.addEventListener(
-         'loadedmetadata',
-  () => {
-    if (!Number.isFinite(frame.duration)) return;
+        function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '--:--';
+  const hrs = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
 
-    // 1. تحديث شارة المدة على البطاقة إذا كانت '--:--'
-    const durationEl = card.querySelector('.video-duration');
-    if (durationEl && durationEl.textContent.trim() === '--:--') {
-      durationEl.textContent = formatDuration(frame.duration);
-    }
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
 
-    // 2. استكمال التشغيل من آخر ثانية محفوظة
-    if (savedSeconds > 0 && savedSeconds < frame.duration) {
-      frame.currentTime = savedSeconds;
-    }
-  },
-  { once: true }
-);
 
         frame.addEventListener('timeupdate', () => {
           if (activeVideoKey === videoKey) {
@@ -361,7 +355,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     if (window.matchMedia('(hover: none)').matches) return;
     const card = e.target.closest('.video-card, .suggested-video');
     if (card) startCardPreview(card, 10);
-    autoFillMissingDurations();
+     
   });
 
   document.addEventListener('mouseout', (e) => {
