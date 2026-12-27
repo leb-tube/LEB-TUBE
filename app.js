@@ -2135,19 +2135,26 @@ function closeSidebar() {
          
        
         function formatDate(dateString) {
-            if (!dateString) return 'تاريخ غير معروف';
+    if (!dateString) return 'Unknown date';
 
-            const date = new Date(dateString);
-            const now = new Date();
-            const diffTime = Math.abs(now - date);
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffTime = Math.abs(now - date);
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-            if (diffDays === 1) return 'أمس';
-            if (diffDays < 7) return `قبل ${diffDays} أيام`;
-            if (diffDays < 30) return `قبل ${Math.floor(diffDays / 7)} أسابيع`;
-            if (diffDays < 365) return `قبل ${Math.floor(diffDays / 30)} أشهر`;
-            return `قبل ${Math.floor(diffDays / 365)} سنوات`;
-        }
+    if (diffDays === 1) return 'Yesterday';
+    if (diffDays < 7) return `${diffDays} days ago`;
+
+    const weeks = Math.floor(diffDays / 7);
+    if (diffDays < 30) return `${weeks} week${weeks > 1 ? 's' : ''} ago`;
+
+    const months = Math.floor(diffDays / 30);
+    if (diffDays < 365) return `${months} month${months > 1 ? 's' : ''} ago`;
+
+    const years = Math.floor(diffDays / 365);
+    return `${years} year${years > 1 ? 's' : ''} ago`;
+}
+
 
        function showPage(pageId) {
     console.log('🔄 جاري إظهار الصفحة:', pageId);
@@ -3445,29 +3452,7 @@ function formatViews(num) {
     return views.toString();
 }
 
-function formatDate(dateString) {
-    if (!dateString) return '';
-    
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffSec = Math.floor(diffMs / 1000);
-    const diffMin = Math.floor(diffSec / 60);
-    const diffHour = Math.floor(diffMin / 60);
-    const diffDay = Math.floor(diffHour / 24);
-    
-    if (diffDay > 7) {
-        return date.toLocaleDateString('ar-SA');
-    } else if (diffDay > 0) {
-        return `قبل ${diffDay} يوم${diffDay > 1 ? 'ين' : ''}`;
-    } else if (diffHour > 0) {
-        return `قبل ${diffHour} ساعة${diffHour > 1 ? 'ات' : ''}`;
-    } else if (diffMin > 0) {
-        return `قبل ${diffMin} دقيقة${diffMin > 1 ? 'ات' : ''}`;
-    } else {
-        return 'الآن';
-    }
-}
+ 
 
 
 function filterTrending(filterType) {
