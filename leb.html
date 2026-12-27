@@ -9,8 +9,8 @@
     <link rel="preconnect" href="https://youtube.com">
 <link rel="preconnect" href="https://ytimg.com">
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://jsdelivr.net"></script>
-<script src="https://unpkg.com"></script>
+
+
 
  <style>
  
@@ -6769,7 +6769,6 @@ function ensureTusLoaded() {
  async function uploadToBoomstreamTUS(file, title, onProgress) {
     const endpoint = 'https://boomstream.com';
 
-    // 1. إنشاء جلسة الرفع والحصول على رابط الملف المؤقت
     const metadata = [
         `filename ${btoa(unescape(encodeURIComponent(file.name)))}`,
         `filetype ${btoa(file.type || 'video/mp4')}`,
@@ -6794,7 +6793,6 @@ function ensureTusLoaded() {
         throw new Error('لم يُرجع خادم Boomstream رابط الرفع');
     }
 
-    // 2. رفع ملف الفيديو الفعلي مع متابعة نسبة التقدم
     return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('PATCH', uploadUrl, true);
@@ -6823,7 +6821,6 @@ function ensureTusLoaded() {
         xhr.send(file);
     });
 }
-
 
   
     </script>
