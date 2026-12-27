@@ -1311,7 +1311,7 @@ function playVideo(videoId, fastMode = false) {
             alert(videoInfo);
         }
 
- function createVideoCard(video) {
+function createVideoCard(video) {
     const videoCard = document.createElement('div');
     videoCard.className = 'video-card';
     videoCard.setAttribute('data-video-id', video.id);
@@ -1323,21 +1323,12 @@ function playVideo(videoId, fastMode = false) {
 
     const isLiked = activeUser && Array.isArray(userLikedVideos) && userLikedVideos.includes(video.id);
     const defaultThumb = 'https://placehold.co';
-    const videoSrc = video.url || video.videoUrl || '';
 
     videoCard.innerHTML = `
         <div class="video-thumbnail" style="position: relative; overflow: hidden;">
             <img class="thumb-img" src="${video.thumbnail || defaultThumb}" 
                  alt="${video.title || 'فيديو'}" 
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
-            ${videoSrc ? `
-            <video class="hover-preview-video" 
-                   src="${videoSrc}" 
-                   muted 
-                   loop 
-                   playsinline 
-                   preload="none"></video>
-            ` : ''}
             <div class="video-duration">${video.duration || '--:--'}</div>
             <div class="video-play-overlay">
                 <button class="play-card-btn" onclick="event.stopPropagation(); playVideo('${video.id}')">
@@ -1367,32 +1358,20 @@ function playVideo(videoId, fastMode = false) {
         </div>
     `;
 
-    // تشغيل وإيقاف المعاينة عند تمرير الماوس
-    const previewVideo = videoCard.querySelector('.hover-preview-video');
-    if (previewVideo) {
-        let hoverTimeout;
-        videoCard.addEventListener('mouseenter', () => {
-            hoverTimeout = setTimeout(() => {
-                previewVideo.style.opacity = '1';
-                previewVideo.play().catch(() => {});
-            }, 250); // تأخير بسيط لتجنب التحميل العشوائي أثناء التمرير السريع
-        });
-
-        videoCard.addEventListener('mouseleave', () => {
-            clearTimeout(hoverTimeout);
-            previewVideo.pause();
-            previewVideo.currentTime = 0;
-            previewVideo.style.opacity = '0';
-        });
-    }
-
     videoCard.addEventListener('click', () => {
         playVideo(video.id);
     });
 
     return videoCard;
-attachHoverPreview(videoCard, '.video-thumbnail', video);
-    return videoCard;
+}
+function stopAndRemovePreview(card) {
+    if (!card) return;
+    card.querySelectorAll('video.hover-preview-frame').forEach(v => {
+        v.pause();
+        v.muted = true;
+        v.src = '';
+    });
+    card.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
 }
 
 
@@ -3195,7 +3174,7 @@ function startCardPreview(card, delay = 10) {
 
     clearTimeout(previewDelayTimer);
     if (activePreviewCard) {
-        activePreviewCard.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
+        stopAndRemovePreview(activePreviewCard); // <-- هكذا بشكل مباشر وصحيح
         activePreviewCard = null;
     }
 
