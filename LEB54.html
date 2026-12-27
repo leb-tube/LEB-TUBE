@@ -3026,12 +3026,8 @@ function syncFrameAudio(frame, shouldMute) {
    ============================================================ */
 
 // ---- الحالة المشتركة (معرّفة هنا لضمان عدم الاعتماد على ملف آخر) ----
-const previewProgressMap = {};
 let previewStartTime = 0;
 let activeVideoKey = null;
-let activePreviewCard = null;
-let previewDelayTimer = null;
-let isPreviewMuted = false;
 
 // ---- دوال مساعدة ----
 
