@@ -4954,11 +4954,12 @@ function closeSidebar() {
        function showPage(pageId) {
     console.log('🔄 جاري إظهار الصفحة:', pageId);
 
-    const allPages = [
+       const allPages = [
         'home-page',
-        'trending-page',       // تمت الإضافة
+        'trending-page',
         'subscriptions-page',
-         'history-page',
+        'Maktaba-page',           
+        'history-page',
         'watch-later-page',
         'profile-page',
         'liked-videos-page',
@@ -4966,6 +4967,7 @@ function closeSidebar() {
         'login-page',
         'register-page'
     ];
+
 
     allPages.forEach(page => {
         const pageElement = document.getElementById(page);
