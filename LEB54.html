@@ -2253,6 +2253,25 @@ function showPage(pageId) {
         gap: 16px;
     }
 }
+/* تصغير إطار يوتيوب الفعلي لإجباره على تحميل جودة SD خفيفة */
+iframe.hover-preview-frame {
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    width: 320px !important;
+    height: 180px !important;
+    transform: translate(-50%, -50%) scale(1.4) !important; /* يكبّره ليملأ البطاقة بسلاسة */
+    border: none !important;
+    z-index: 5 !important;
+    pointer-events: none !important;
+    background: transparent !important;
+    opacity: 0;
+    transition: opacity 0.25s ease-in-out;
+}
+
+iframe.hover-preview-frame.is-ready {
+    opacity: 1;
+}
 
     </style>
 </head>
