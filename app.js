@@ -488,11 +488,7 @@ if (frame.readyState >= 1) {
           },
           { once: true }
         );
-const durationVideoId = foundVideo?.id || cardId;
 
-    if (ytId && durationVideoId) {
-        readYouTubeFrameDuration(frame, durationVideoId);
-    }
         frame.muted = true;
         frame.play().catch(() => {});
       }
@@ -620,73 +616,7 @@ function formatYTCardDuration(seconds) {
 }
 
 // استخراج مدة YouTube من iframe
-async function readYouTubeFrameDuration(frame, videoId) {
-    try {
-        await ensureYTDurationAPI();
 
-        if (!frame.isConnected || frame.dataset.durationReaderAttached) {
-            return;
-        }
-
-        frame.dataset.durationReaderAttached = '1';
-
-        let attempts = 0;
-        let timer = null;
-
-        const checkDuration = (player) => {
-            if (!frame.isConnected) {
-                clearInterval(timer);
-                return;
-            }
-
-            try {
-                const seconds = player.getDuration();
-
-                if (seconds > 0) {
-                    clearInterval(timer);
-
-                    const formatted = formatYTCardDuration(seconds);
-
-                    updateVideoDuration(videoId, formatted);
-
-                    console.log(
-                        '✅ مدة YouTube:',
-                        videoId,
-                        formatted
-                    );
-
-                    return;
-                }
-            } catch (e) {}
-
-            attempts++;
-
-            if (attempts >= 30) {
-                clearInterval(timer);
-                console.warn('تعذر استخراج مدة الفيديو:', videoId);
-            }
-        };
-
-        new YT.Player(frame, {
-            events: {
-                onReady: (event) => {
-                    checkDuration(event.target);
-
-                    timer = setInterval(() => {
-                        checkDuration(event.target);
-                    }, 500);
-                },
-
-                onStateChange: (event) => {
-                    checkDuration(event.target);
-                }
-            }
-        });
-
-    } catch (error) {
-        console.error('خطأ في استخراج مدة YouTube:', error);
-    }
-}
 function fetchYouTubeDurationNoHover(videoId) {
     return ensureYTDurationAPI().then(() => {
         return new Promise((resolve) => {
@@ -763,6 +693,69 @@ function fetchYouTubeDurationNoHover(videoId) {
         });
     });
 }
+   
+async function loadAllVideoDurations() {
+    if (!Array.isArray(videos)) return;
+
+    console.log('🚀 بدء تحميل مدد الفيديوهات...');
+
+    // الفيديوهات التي تحتاج استخراج المدة
+    const pendingVideos = videos.filter(video => {
+        return !video.duration || video.duration === '--:--';
+    });
+
+    // معالجة فيديوهات Cloudinary
+    pendingVideos.forEach(video => {
+        const url = video.url || video.videoUrl || '';
+
+        if (url.includes('cloudinary.com')) {
+            fetchCloudinaryDuration(
+                normalizeCloudinaryUrl(url),
+                formatted => {
+                    updateVideoDuration(video.id, formatted);
+                    console.log('Cloudinary:', video.id, formatted);
+                }
+            );
+        }
+    });
+
+    // استخراج مدد YouTube على دفعات صغيرة
+    const youtubeVideos = pendingVideos.filter(video => {
+        const url = video.url || video.videoUrl || '';
+
+        return !url.includes('cloudinary.com') &&
+            (extractYouTubeId(video.videoId) ||
+             extractYouTubeId(url));
+    });
+
+    for (let i = 0; i < youtubeVideos.length; i += 2) {
+        const batch = youtubeVideos.slice(i, i + 2);
+
+        await Promise.all(batch.map(async video => {
+            const url = video.url || video.videoUrl || '';
+            const ytId = extractYouTubeId(video.videoId) ||
+                         extractYouTubeId(url);
+
+            try {
+                const seconds = await fetchYouTubeDurationNoHover(ytId);
+
+                if (!seconds) return;
+
+                const formatted = formatYTCardDuration(seconds);
+
+                updateVideoDuration(video.id, formatted);
+
+                console.log('YouTube:', video.id, formatted);
+
+            } catch (error) {
+                console.warn('تعذر استخراج المدة:', ytId, error);
+            }
+        }));
+    }
+
+    console.log('✅ انتهى تحميل مدد الفيديوهات');
+}
+
   // ---- 8. تصدير الدوال والمتغيرات ----
   window.previewProgressMap = previewProgressMap;
   window.syncFrameAudio = syncFrameAudio;
