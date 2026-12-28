@@ -388,7 +388,7 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
             return false;
         }
     });
-
+}
       if (foundVideo) {
         const url = foundVideo.url || foundVideo.videoUrl || '';
         const isYouTube =
