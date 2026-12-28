@@ -195,7 +195,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
   function buildPreviewHtml(ytId, videoUrl, startSec = 0) {
     const isYt = Boolean(ytId);
     // يوتيوب يبدأ دائماً صامتاً عند التمرير بالماوس حتى لا يحظره Chrome
-    const startMuted = isYt ? true : window.isPreviewMuted || !hasEverInteracted;
+    const startMuted = window.isPreviewMuted || !hasEverInteracted;
     const muteIcon = startMuted ? 'fa-volume-mute' : 'fa-volume-up';
 
     const muteBtnHtml = `
@@ -205,7 +205,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     `;
 
     if (ytId) {
-      const ytEmbedSrc = buildYouTubeEmbedUrl(ytId, true, startSec);
+      const ytEmbedSrc = buildYouTubeEmbedUrl(ytId, startMuted, startSec);
       return `
         <iframe class="hover-preview-frame" data-yt-id="${ytId}" style="pointer-events:none;" src="${ytEmbedSrc}" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
         ${muteBtnHtml}
@@ -387,9 +387,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
           : window.isPreviewMuted;
         const nextMuted = !currentlyMuted;
 
-        if (frame && frame.tagName !== 'IFRAME') {
-          window.isPreviewMuted = nextMuted;
-        }
+        window.isPreviewMuted = nextMuted;
 
         if (icon) {
           icon.className = nextMuted ? 'fas fa-volume-mute' : 'fas fa-volume-up';
