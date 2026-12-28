@@ -1413,7 +1413,28 @@ function updateVideoDuration(videoId, formatted) {
         }
     });
 }
+// استخراج مدة الفيديو عند تحميل بياناته
+if (frame.tagName === 'VIDEO') {
 
+    const syncDuration = () => {
+        const formatted = formatDuration(frame.duration);
+
+        if (formatted === '--:--') return;
+
+        const videoId = foundVideo?.id || cardId;
+
+        if (videoId) {
+            updateVideoDuration(videoId, formatted);
+        }
+    };
+
+    frame.addEventListener('loadedmetadata', syncDuration);
+    frame.addEventListener('durationchange', syncDuration);
+
+    if (frame.readyState >= 1) {
+        syncDuration();
+    }
+}
 function stopAndRemovePreview(card) {
     if (!card) return;
     card.querySelectorAll('video.hover-preview-frame').forEach(v => {
