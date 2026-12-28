@@ -389,7 +389,7 @@ if (frame.readyState >= 1) {
     if (window.matchMedia('(hover: none)').matches) return;
     const card = e.target.closest('.video-card, .suggested-video');
     if (card) startCardPreview(card, 10);
-   
+   updateVideoDuration(videoId, formatted);
      
   });
 
