@@ -326,7 +326,35 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
   }
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
+// تحديث مدة الفيديو في البطاقة العادية
+const syncCardDuration = () => {
+    const seconds = frame.duration;
 
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+
+    const formatted = formatDuration(seconds);
+    const videoId = foundVideo?.id || cardId;
+
+    if (videoId) {
+        updateVideoDuration(videoId, formatted);
+    } else {
+        const durationEl = card.querySelector('.video-duration');
+        if (durationEl) {
+            durationEl.textContent = formatted;
+        }
+    }
+
+    console.log('تم استخراج مدة الفيديو:', formatted);
+};
+
+// الاستماع لتحميل معلومات الفيديو
+frame.addEventListener('loadedmetadata', syncCardDuration);
+frame.addEventListener('durationchange', syncCardDuration);
+
+// إذا كانت المدة محملة مسبقاً
+if (frame.readyState >= 1) {
+    syncCardDuration();
+}
 
         frame.addEventListener('timeupdate', () => {
           if (activeVideoKey === videoKey) {
