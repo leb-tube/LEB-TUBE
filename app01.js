@@ -864,38 +864,50 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
             updateCategoriesManagementPage();
         }
 
-        function filterVideosByCategory(categoryId) {
-            const videoGrid = document.getElementById('videoGrid');
-            if (!videoGrid) return;
-
-            videoGrid.innerHTML = '';
-
-            if (categoryId === 'all') {
-                videos.forEach(video => {
-                    const videoCard = createVideoCard(video);
-                    videoGrid.appendChild(videoCard);
-                });
-                return;
-            }
-
-            const filteredVideos = videos.filter(video => video.category === categoryId);
-
-            if (filteredVideos.length === 0) {
-                videoGrid.innerHTML = `
-                    <div class="empty-state">
-                        <i class="fas fa-video-slash"></i>
-                        <h3>لا توجد فيديوهات في هذا التصنيف</h3>
-                        <p>جرب تصنيفاً آخر أو أضف فيديوهات جديدة</p>
-                    </div>
-                `;
-                return;
-            }
-
-            filteredVideos.forEach(video => {
-                const videoCard = createVideoCard(video);
-                videoGrid.appendChild(videoCard);
-            });
+      function filterVideosByCategory(categoryId) {
+    // 1. تحديث حالة الزر النشط (active) لجميع الأزرار بما فيها "الكل"
+    document.querySelectorAll('#categoriesBar .category-btn').forEach(btn => {
+        if (btn.dataset.categoryId === categoryId) {
+            btn.classList.add('active');
+        } else {
+            btn.classList.remove('active');
         }
+    });
+
+    const videoGrid = document.getElementById('videoGrid');
+    if (!videoGrid) return;
+
+    videoGrid.innerHTML = '';
+
+    // 2. عرض جميع الفيديوهات عند اختيار "الكل"
+    if (categoryId === 'all') {
+        videos.forEach(video => {
+            const videoCard = createVideoCard(video);
+            videoGrid.appendChild(videoCard);
+        });
+        return;
+    }
+
+    // 3. فلترة الفيديوهات حسب التصنيف
+    const filteredVideos = videos.filter(video => video.category === categoryId);
+
+    if (filteredVideos.length === 0) {
+        videoGrid.innerHTML = `
+            <div class="empty-state">
+                <i class="fas fa-video-slash"></i>
+                <h3>لا توجد فيديوهات في هذا التصنيف</h3>
+                <p>جرب تصنيفاً آخر أو أضف فيديوهات جديدة</p>
+            </div>
+        `;
+        return;
+    }
+
+    filteredVideos.forEach(video => {
+        const videoCard = createVideoCard(video);
+        videoGrid.appendChild(videoCard);
+    });
+}
+
 
         function addCategory() {
             if (!currentUser) {
