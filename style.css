@@ -2330,3 +2330,31 @@ body:has(.sidebar:not(.collapsed)) .page {
     display: block !important;
     margin: 0 !important;
 }
+#commentsToggleBtn {
+    background: transparent;
+    border: 1px solid var(--border-color, #444);
+    color: var(--text-secondary, #aaa);
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+#commentsToggleBtn:hover {
+    color: var(--primary-color, #ff4757);
+    border-color: var(--primary-color, #ff4757);
+    background: rgba(255, 71, 87, 0.08);
+}
+
+#commentsToggleBtn:active {
+    transform: scale(0.95);
+}
+
+.comments-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
