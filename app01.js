@@ -373,29 +373,46 @@ if (document.body) {
       const frame = thumbBox.querySelector('.hover-preview-frame');
       if (!frame) return;
 
-      if (frame.tagName === 'IFRAME') {
-        let revealed = false;
-        const reveal = () => {
-          if (revealed) return;
-          revealed = true;
-          setTimeout(() => frame.classList.add('is-ready'), 350);
-        };
-        frame.addEventListener('load', reveal, { once: true });
-        setTimeout(reveal, 1200);
-      } else {
-        const wantSound = !window.isPreviewMuted && hasEverInteracted;
+     if (frame.tagName === 'IFRAME') {
 
-        function formatDuration(seconds) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return '--:--';
-  const hrs = Math.floor(seconds / 3600);
-  const mins = Math.floor((seconds % 3600) / 60);
-  const secs = Math.floor(seconds % 60);
+    // استخراج مدة الفيديو على الكمبيوتر والهاتف
+    const durationVideoId = foundVideo?.id || cardId;
 
-  if (hrs > 0) {
-    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }
-  return `${mins}:${String(secs).padStart(2, '0')}`;
-}
+    if (ytId && durationVideoId) {
+        readYouTubeFrameDuration(frame, durationVideoId);
+    }
+
+    let revealed = false;
+
+    const reveal = () => {
+        if (revealed) return;
+
+        revealed = true;
+
+        setTimeout(() => {
+            frame.classList.add('is-ready');
+        }, 350);
+    };
+
+    frame.addEventListener('load', reveal, { once: true });
+    setTimeout(reveal, 1200);
+
+} else {
+    const wantSound = !window.isPreviewMuted && hasEverInteracted;
+
+    function formatDuration(seconds) {
+        if (!Number.isFinite(seconds) || seconds <= 0) return '--:--';
+
+        const hrs = Math.floor(seconds / 3600);
+        const mins = Math.floor((seconds % 3600) / 60);
+        const secs = Math.floor(seconds % 60);
+
+        if (hrs > 0) {
+            return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        return `${mins}:${String(secs).padStart(2, '0')}`;
+    }
 
 
         frame.addEventListener('timeupdate', () => {
