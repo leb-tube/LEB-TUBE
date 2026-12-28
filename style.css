@@ -2299,3 +2299,34 @@ body:has(.sidebar:not(.collapsed)) .page {
     border-color: #f00020;
     box-shadow: 0 0 0 3px rgba(240, 0, 32, 0.15);
 }
+
+
+/* حاوية صور القنوات */
+.channel-avatar,
+.channel-avatar-circle {
+    position: relative !important;
+    border-radius: 50% !important;
+    overflow: hidden !important;
+    aspect-ratio: 1 / 1;
+    flex-shrink: 0;
+}
+
+/* الصور داخل الدائرة */
+.channel-avatar > img,
+.channel-avatar-circle > img {
+    position: absolute !important;
+    inset: 0 !important;
+
+    width: 100% !important;
+    height: 100% !important;
+
+    max-width: none !important;
+    max-height: none !important;
+
+    object-fit: cover !important;
+    object-position: center !important;
+
+    border-radius: 50% !important;
+    display: block !important;
+    margin: 0 !important;
+}
