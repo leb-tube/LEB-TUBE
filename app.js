@@ -1542,7 +1542,7 @@ function toggleComments() {
 function createVideoCard(video) {
     const videoCard = document.createElement('div');
     videoCard.className = 'video-card';
-    videoCard.setAttribute('data-video-id', video.id);
+    videoCard.setAttribute('data-video-id', String(video.id));
 
     const activeUser = auth.currentUser || currentUser;
     const isOwner = activeUser && video.userId && (activeUser.uid === video.userId);
