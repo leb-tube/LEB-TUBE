@@ -2254,3 +2254,48 @@ body:has(.sidebar:not(.collapsed)) .page {
     border-color: #ff6b6b;
     transform: translateY(-2px);
 }
+/* Video File Input */
+#videoFileInput {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    margin: 12px 0;
+    background: #181818;
+    color: #fff;
+    border: 1px solid #333;
+    border-radius: 12px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-sizing: border-box;
+}
+
+/* Hover */
+#videoFileInput:hover {
+    border-color: #f00020;
+    background: #202020;
+}
+
+/* File Selector Button */
+#videoFileInput::file-selector-button {
+    background: #f00020;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin-right: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.3s ease;
+}
+
+#videoFileInput::file-selector-button:hover {
+    background: #c9001b;
+}
+
+/* Focus */
+#videoFileInput:focus {
+    outline: none;
+    border-color: #f00020;
+    box-shadow: 0 0 0 3px rgba(240, 0, 32, 0.15);
+}
