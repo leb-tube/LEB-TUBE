@@ -1356,7 +1356,7 @@ function createVideoCard(video) {
             <img class="thumb-img" src="${video.thumbnail || defaultThumb}" 
                  alt="${video.title || 'فيديو'}" 
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
-            
+            <div class="video-duration">${video.duration || '--:--'}</div>
             <div class="video-play-overlay">
                 <button class="play-card-btn" onclick="event.stopPropagation(); playVideo('${video.id}')">
                     <i class="fas fa-play"></i>
@@ -1392,24 +1392,7 @@ function createVideoCard(video) {
     return videoCard;
 }
 
-function updateVideoDuration(videoId, formatted) {
-    const video = videos.find(v => String(v.id) === String(videoId));
-    if (!video || !formatted || formatted === '--:--') return;
 
-    video.duration = formatted;
-
-    document.querySelectorAll('.video-card, .suggested-video').forEach(card => {
-        if (String(card.dataset.videoId) !== String(videoId)) return;
-
-        const durationEl = card.querySelector(
-            '.video-duration, .suggested-duration'
-        );
-
-        if (durationEl) {
-            durationEl.textContent = formatted;
-        }
-    });
-}
 
 function stopAndRemovePreview(card) {
     if (!card) return;
@@ -3096,7 +3079,7 @@ window.addEventListener('load', () => {
 
             const loadingElement = document.createElement('div');
             loadingElement.textContent = 'جاري التحميل...';
-           updateVideoDuration(videoObj.id, formatted);
+           
 
             safeAppendChild(videoGrid, loadingElement);
         }
