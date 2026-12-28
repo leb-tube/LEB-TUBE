@@ -1352,10 +1352,17 @@ function createVideoCard(video) {
 
     videoCard.innerHTML = `
         <div class="video-thumbnail" style="position: relative; overflow: hidden;">
-               <img src="${video.thumbnail || 'https://placehold.co'}" 
-                         alt="${video.title}"
-                         onerror="this.src='https://placehold.co'">
-                    ${videoSrc ? `  
+   <img class="thumb-img" src="${video.thumbnail || defaultThumb}" 
+                 alt="${video.title || 'فيديو'}" 
+                 onerror="this.onerror=null; this.src='${defaultThumb}';">
+            ${videoSrc ? `
+            <video class="hover-preview-video" 
+                   src="${videoSrc}" 
+                   muted 
+                   loop 
+                   playsinline 
+                   preload="none"></video>
+            ` : ''}
             <div class="video-duration">${video.duration || '--:--'}</div>
             <div class="video-play-overlay">
                 <button class="play-card-btn" onclick="event.stopPropagation(); playVideo('${video.id}')">
