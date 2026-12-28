@@ -356,7 +356,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     if (window.matchMedia('(hover: none)').matches) return;
     const card = e.target.closest('.video-card, .suggested-video');
     if (card) startCardPreview(card, 10);
-    updateVideoDuration(videoObj.id, formatted);
+   
      
   });
 
@@ -3096,6 +3096,7 @@ window.addEventListener('load', () => {
 
             const loadingElement = document.createElement('div');
             loadingElement.textContent = 'جاري التحميل...';
+           updateVideoDuration(videoObj.id, formatted);
 
             safeAppendChild(videoGrid, loadingElement);
         }
