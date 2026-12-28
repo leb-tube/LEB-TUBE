@@ -660,67 +660,6 @@ function fetchYouTubeDurationNoHover(videoId) {
     });
 }
 
-async function loadAllVideoDurations() {
-    if (!Array.isArray(videos)) return;
-
-    console.log('🚀 بدء تحميل مدد الفيديوهات...');
-
-    // الفيديوهات التي تحتاج استخراج المدة
-    const pendingVideos = videos.filter(video => {
-        return !video.duration || video.duration === '--:--';
-    });
-
-    // معالجة فيديوهات Cloudinary
-    pendingVideos.forEach(video => {
-        const url = video.url || video.videoUrl || '';
-
-        if (url.includes('cloudinary.com')) {
-            fetchCloudinaryDuration(
-                normalizeCloudinaryUrl(url),
-                formatted => {
-                    updateVideoDuration(video.id, formatted);
-                    console.log('Cloudinary:', video.id, formatted);
-                }
-            );
-        }
-    });
-
-    // استخراج مدد YouTube على دفعات صغيرة
-    const youtubeVideos = pendingVideos.filter(video => {
-        const url = video.url || video.videoUrl || '';
-
-        return !url.includes('cloudinary.com') &&
-            (extractYouTubeId(video.videoId) ||
-             extractYouTubeId(url));
-    });
-
-    for (let i = 0; i < youtubeVideos.length; i += 2) {
-        const batch = youtubeVideos.slice(i, i + 2);
-
-        await Promise.all(batch.map(async video => {
-            const url = video.url || video.videoUrl || '';
-            const ytId = extractYouTubeId(video.videoId) ||
-                         extractYouTubeId(url);
-
-            try {
-                const seconds = await fetchYouTubeDurationNoHover(ytId);
-
-                if (!seconds) return;
-
-                const formatted = formatYTCardDuration(seconds);
-
-                updateVideoDuration(video.id, formatted);
-
-                console.log('YouTube:', video.id, formatted);
-
-            } catch (error) {
-                console.warn('تعذر استخراج المدة:', ytId, error);
-            }
-        }));
-    }
-
-    console.log('✅ انتهى تحميل مدد الفيديوهات');
-}
 
 
  
