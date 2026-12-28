@@ -1449,7 +1449,23 @@ if (video && video.userId) {
                     showGlobalMessage('حدث خطأ في إضافة التعليق', 'error');
                 });
         }
+function toggleComments() {
+    const content = document.getElementById('commentsContent');
+    const button = document.getElementById('commentsToggleBtn');
 
+    if (!content || !button) return;
+
+    const isHidden = !content.hidden;
+
+    content.hidden = isHidden;
+
+    button.textContent = isHidden ? 'إظهار' : 'إخفاء';
+
+    button.setAttribute(
+        'aria-expanded',
+        String(!isHidden)
+    );
+}
         function showVideoInfo(videoId) {
             if (!isAdmin()) return;
 
