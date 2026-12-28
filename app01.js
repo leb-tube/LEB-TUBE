@@ -583,6 +583,145 @@ async function readYouTubeFrameDuration(frame, videoId) {
   window.buildPreviewHtml = buildPreviewHtml;
 })();
 
+function fetchYouTubeDurationNoHover(videoId) {
+    return ensureYTDurationAPI().then(() => {
+        return new Promise((resolve) => {
+            const host = document.createElement('div');
+
+            Object.assign(host.style, {
+                position: 'fixed',
+                left: '-10000px',
+                top: '0',
+                width: '200px',
+                height: '200px'
+            });
+
+            document.body.appendChild(host);
+
+            let player;
+            let timer;
+            let finished = false;
+
+            const finish = (duration) => {
+                if (finished) return;
+                finished = true;
+
+                clearInterval(timer);
+                clearTimeout(timeout);
+
+                try {
+                    player?.destroy();
+                } catch (e) {}
+
+                host.remove();
+                resolve(duration || null);
+            };
+
+            const timeout = setTimeout(() => finish(null), 10000);
+
+            player = new YT.Player(host, {
+                width: 200,
+                height: 200,
+                videoId: videoId,
+
+                playerVars: {
+                    autoplay: 0,
+                    controls: 0,
+                    playsinline: 1,
+                    enablejsapi: 1,
+                    origin: location.origin
+                },
+
+                events: {
+                    onReady: (event) => {
+                        event.target.cueVideoById(videoId);
+
+                        timer = setInterval(() => {
+                            const duration = event.target.getDuration();
+
+                            if (duration > 0) {
+                                finish(duration);
+                            }
+                        }, 300);
+                    },
+
+                    onStateChange: (event) => {
+                        const duration = event.target.getDuration();
+
+                        if (duration > 0) {
+                            finish(duration);
+                        }
+                    },
+
+                    onError: () => finish(null)
+                }
+            });
+        });
+    });
+}
+
+async function loadAllVideoDurations() {
+    if (!Array.isArray(videos)) return;
+
+    console.log('🚀 بدء تحميل مدد الفيديوهات...');
+
+    // الفيديوهات التي تحتاج استخراج المدة
+    const pendingVideos = videos.filter(video => {
+        return !video.duration || video.duration === '--:--';
+    });
+
+    // معالجة فيديوهات Cloudinary
+    pendingVideos.forEach(video => {
+        const url = video.url || video.videoUrl || '';
+
+        if (url.includes('cloudinary.com')) {
+            fetchCloudinaryDuration(
+                normalizeCloudinaryUrl(url),
+                formatted => {
+                    updateVideoDuration(video.id, formatted);
+                    console.log('Cloudinary:', video.id, formatted);
+                }
+            );
+        }
+    });
+
+    // استخراج مدد YouTube على دفعات صغيرة
+    const youtubeVideos = pendingVideos.filter(video => {
+        const url = video.url || video.videoUrl || '';
+
+        return !url.includes('cloudinary.com') &&
+            (extractYouTubeId(video.videoId) ||
+             extractYouTubeId(url));
+    });
+
+    for (let i = 0; i < youtubeVideos.length; i += 2) {
+        const batch = youtubeVideos.slice(i, i + 2);
+
+        await Promise.all(batch.map(async video => {
+            const url = video.url || video.videoUrl || '';
+            const ytId = extractYouTubeId(video.videoId) ||
+                         extractYouTubeId(url);
+
+            try {
+                const seconds = await fetchYouTubeDurationNoHover(ytId);
+
+                if (!seconds) return;
+
+                const formatted = formatYTCardDuration(seconds);
+
+                updateVideoDuration(video.id, formatted);
+
+                console.log('YouTube:', video.id, formatted);
+
+            } catch (error) {
+                console.warn('تعذر استخراج المدة:', ytId, error);
+            }
+        }));
+    }
+
+    console.log('✅ انتهى تحميل مدد الفيديوهات');
+}
+
 
  
        function loadSuggestedVideos(currentVideoId) {
@@ -4226,4 +4365,71 @@ function clearWatchLater() {
         });
 }
 
-  
+  function enableAutomaticDurationLoading() {
+    let timer = null;
+    let isLoading = false;
+    let shouldRunAgain = false;
+
+    const scheduleLoading = () => {
+        clearTimeout(timer);
+
+        timer = setTimeout(async () => {
+            if (isLoading) {
+                shouldRunAgain = true;
+                return;
+            }
+
+            isLoading = true;
+
+            try {
+                do {
+                    shouldRunAgain = false;
+                    await loadAllVideoDurations();
+                } while (shouldRunAgain);
+            } catch (error) {
+                console.error('خطأ في تحميل مدد الفيديوهات:', error);
+            } finally {
+                isLoading = false;
+            }
+        }, 500);
+    };
+
+    const observer = new MutationObserver((mutations) => {
+        const cardAdded = mutations.some(mutation =>
+            [...mutation.addedNodes].some(node =>
+                node.nodeType === 1 &&
+                (
+                    node.matches('.video-card') ||
+                    node.querySelector('.video-card')
+                )
+            )
+        );
+
+        if (cardAdded) {
+            scheduleLoading();
+        }
+    });
+
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+
+    // فحص البطاقات الموجودة مسبقاً
+    if (document.querySelector('.video-card')) {
+        scheduleLoading();
+    }
+
+    console.log('✅ تم تفعيل التحميل التلقائي لمدد الفيديوهات');
+}
+
+// تشغيل النظام
+if (document.readyState === 'loading') {
+    document.addEventListener(
+        'DOMContentLoaded',
+        enableAutomaticDurationLoading,
+        { once: true }
+    );
+} else {
+    enableAutomaticDurationLoading();
+}
