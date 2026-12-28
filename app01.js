@@ -356,6 +356,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
     if (window.matchMedia('(hover: none)').matches) return;
     const card = e.target.closest('.video-card, .suggested-video');
     if (card) startCardPreview(card, 10);
+    updateVideoDuration(videoObj.id, formatted);
      
   });
 
@@ -1391,37 +1392,24 @@ function createVideoCard(video) {
     return videoCard;
 }
 
-function autoFillMissingDurations() {
-  document.querySelectorAll('.video-card, .suggested-video').forEach((card) => {
-    const durationEl = card.querySelector(
-      '.video-duration, .suggested-duration'
-    );
+function updateVideoDuration(videoId, formatted) {
+    const video = videos.find(v => String(v.id) === String(videoId));
+    if (!video || !formatted || formatted === '--:--') return;
 
-    if (!durationEl || !['--:--', ''].includes(durationEl.textContent.trim())) return;
+    video.duration = formatted;
 
-    const cardId = card.getAttribute('data-video-id');
+    document.querySelectorAll('.video-card, .suggested-video').forEach(card => {
+        if (String(card.dataset.videoId) !== String(videoId)) return;
 
-    const videoObj = Array.isArray(videos)
-      ? videos.find((v) => String(v.id) === String(cardId))
-      : null;
+        const durationEl = card.querySelector(
+            '.video-duration, .suggested-duration'
+        );
 
-    if (!videoObj) return;
-
-    const url = videoObj.url || videoObj.videoUrl || '';
-
-    if (url.includes('cloudinary.com')) {
-      const mp4Url = url.replace(/\.(jpg|jpeg|png|webp|gif)$/i, '.mp4');
-
-      fetchCloudinaryDuration(mp4Url, (formatted) => {
-        if (!formatted || formatted === '--:--') return;
-
-        durationEl.textContent = formatted;
-        videoObj.duration = formatted;
-      });
-    }
-  });
+        if (durationEl) {
+            durationEl.textContent = formatted;
+        }
+    });
 }
-
 
 function stopAndRemovePreview(card) {
     if (!card) return;
