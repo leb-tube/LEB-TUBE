@@ -644,16 +644,42 @@
                         </div>
 
 
-                        <div class="comments-section">
-                            <div class="comments-header">التعليقات</div>
-                            <div class="comment-form">
-                                <input type="text" class="comment-input" id="commentInput" placeholder="أضف تعليقاً...">
-                                <button class="comment-submit" onclick="addComment()">تعليق</button>
-                            </div>
-                            <div class="comments-list" id="commentsList">
+                       
+<div class="comments-section">
 
-                            </div>
-                        </div>
+    <div class="comments-header">
+        <span>التعليقات</span>
+
+        <button
+            type="button"
+            id="commentsToggleBtn"
+            onclick="toggleComments()"
+            aria-expanded="true"
+            aria-controls="commentsContent">
+            إخفاء
+        </button>
+    </div>
+
+    <div id="commentsContent">
+
+        <div class="comment-form">
+            <input
+                type="text"
+                class="comment-input"
+                id="commentInput"
+                placeholder="أضف تعليقاً...">
+
+            <button class="comment-submit" onclick="addComment()">
+                تعليق
+            </button>
+        </div>
+
+        <div class="comments-list" id="commentsList"></div>
+
+    </div>
+
+</div>
+
                     </div>
                 </div>
                 <div class="video-player-sidebar">
