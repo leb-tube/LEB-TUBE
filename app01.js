@@ -310,6 +310,11 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
           revealed = true;
           setTimeout(() => frame.classList.add('is-ready'), 350);
         };
+        const durationVideoId = foundVideo?.id || cardId;
+
+    if (ytId && durationVideoId) {
+        readYouTubeFrameDuration(frame, durationVideoId);
+    }
         frame.addEventListener('load', reveal, { once: true });
         setTimeout(reveal, 1200);
       } else {
@@ -438,6 +443,136 @@ if (frame.readyState >= 1) {
     },
     true
   );
+
+// تحميل YouTube IFrame API
+function ensureYTDurationAPI() {
+    if (window.YT && window.YT.Player) {
+        return Promise.resolve(window.YT);
+    }
+
+    if (window.__ytDurationApiPromise) {
+        return window.__ytDurationApiPromise;
+    }
+
+    window.__ytDurationApiPromise = new Promise((resolve, reject) => {
+        const previousCallback = window.onYouTubeIframeAPIReady;
+
+        const timeout = setTimeout(() => {
+            reject(new Error('YouTube API loading timeout'));
+        }, 15000);
+
+        window.onYouTubeIframeAPIReady = function () {
+            clearTimeout(timeout);
+
+            try {
+                if (typeof previousCallback === 'function') {
+                    previousCallback();
+                }
+            } catch (e) {
+                console.warn(e);
+            }
+
+            resolve(window.YT);
+        };
+
+        let script = document.querySelector(
+            'script[src*="youtube.com/iframe_api"]'
+        );
+
+        if (!script) {
+            script = document.createElement('script');
+            script.src = 'https://www.youtube.com/iframe_api';
+            document.head.appendChild(script);
+        }
+    }).catch(error => {
+        window.__ytDurationApiPromise = null;
+        throw error;
+    });
+
+    return window.__ytDurationApiPromise;
+}
+
+// تنسيق المدة
+function formatYTCardDuration(seconds) {
+    if (!Number.isFinite(seconds) || seconds <= 0) return '--:--';
+
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = Math.floor(seconds % 60);
+
+    return hrs > 0
+        ? `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+        : `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+// استخراج مدة YouTube من iframe
+async function readYouTubeFrameDuration(frame, videoId) {
+    try {
+        await ensureYTDurationAPI();
+
+        if (!frame.isConnected || frame.dataset.durationReaderAttached) {
+            return;
+        }
+
+        frame.dataset.durationReaderAttached = '1';
+
+        let attempts = 0;
+        let timer = null;
+
+        const checkDuration = (player) => {
+            if (!frame.isConnected) {
+                clearInterval(timer);
+                return;
+            }
+
+            try {
+                const seconds = player.getDuration();
+
+                if (seconds > 0) {
+                    clearInterval(timer);
+
+                    const formatted = formatYTCardDuration(seconds);
+
+                    updateVideoDuration(videoId, formatted);
+
+                    console.log(
+                        '✅ مدة YouTube:',
+                        videoId,
+                        formatted
+                    );
+
+                    return;
+                }
+            } catch (e) {}
+
+            attempts++;
+
+            if (attempts >= 30) {
+                clearInterval(timer);
+                console.warn('تعذر استخراج مدة الفيديو:', videoId);
+            }
+        };
+
+        new YT.Player(frame, {
+            events: {
+                onReady: (event) => {
+                    checkDuration(event.target);
+
+                    timer = setInterval(() => {
+                        checkDuration(event.target);
+                    }, 500);
+                },
+
+                onStateChange: (event) => {
+                    checkDuration(event.target);
+                }
+            }
+        });
+
+    } catch (error) {
+        console.error('خطأ في استخراج مدة YouTube:', error);
+    }
+}
 
   // ---- 8. تصدير الدوال والمتغيرات ----
   window.previewProgressMap = previewProgressMap;
