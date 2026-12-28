@@ -376,18 +376,18 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
       let foundVideo = null;
 
       if (typeof videos !== 'undefined' && Array.isArray(videos)) {
-        foundVideo = cardId
-          ? videos.find((v) => v.id === cardId)
-          : videos.find((v) => {
-              if (!v.thumbnail) return false;
-              if (v.thumbnail === imgSrc) return true;
-              try {
-                return new URL(v.thumbnail, location.origin).href === imgSrc;
-              } catch {
-                return false;
-              }
-            });
-      }
+       foundVideo = cardId
+    ? videos.find(v => String(v.id) === String(cardId))
+    : videos.find((v) => {
+        if (!v.thumbnail) return false;
+        if (v.thumbnail === imgSrc) return true;
+
+        try {
+            return new URL(v.thumbnail, location.origin).href === imgSrc;
+        } catch {
+            return false;
+        }
+    });
 
       if (foundVideo) {
         const url = foundVideo.url || foundVideo.videoUrl || '';
@@ -418,17 +418,25 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
       const frame = thumbBox.querySelector('.hover-preview-frame');
       if (!frame) return;
 
-      if (frame.tagName === 'IFRAME') {
-        let revealed = false;
-        const reveal = () => {
-          if (revealed) return;
-          revealed = true;
-          setTimeout(() => frame.classList.add('is-ready'), 350);
-        };
-       
-        frame.addEventListener('load', reveal, { once: true });
-        setTimeout(reveal, 1200);
-      } else {
+     if (frame.tagName === 'IFRAME') {
+
+    let revealed = false;
+
+    const reveal = () => {
+        if (revealed) return;
+
+        revealed = true;
+
+        setTimeout(() => {
+            frame.classList.add('is-ready');
+        }, 350);
+    };
+
+    frame.addEventListener('load', reveal, { once: true });
+
+    setTimeout(reveal, 1200);
+
+} else {
         const wantSound = !window.isPreviewMuted && hasEverInteracted;
 
         function formatDuration(seconds) {
