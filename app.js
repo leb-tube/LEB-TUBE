@@ -488,7 +488,11 @@ if (frame.readyState >= 1) {
           },
           { once: true }
         );
+const durationVideoId = foundVideo?.id || cardId;
 
+    if (ytId && durationVideoId) {
+        readYouTubeFrameDuration(frame, durationVideoId);
+    }
         frame.muted = true;
         frame.play().catch(() => {});
       }
@@ -500,11 +504,7 @@ if (frame.readyState >= 1) {
     if (window.matchMedia('(hover: none)').matches) return;
     const card = e.target.closest('.video-card, .suggested-video');
     if (card) startCardPreview(card, 10);
-     const durationVideoId = foundVideo?.id || cardId;
-
-    if (ytId && durationVideoId) {
-        readYouTubeFrameDuration(frame, durationVideoId);
-    }
+     
   });
 
   document.addEventListener('mouseout', (e) => {
