@@ -1386,25 +1386,38 @@ function createVideoCard(video) {
 
     return videoCard;
 }
+
 function autoFillMissingDurations() {
   document.querySelectorAll('.video-card, .suggested-video').forEach((card) => {
-    const durationEl = card.querySelector('.video-duration');
-    if (!durationEl || durationEl.textContent.trim() !== '--:--') return;
+    const durationEl = card.querySelector(
+      '.video-duration, .suggested-duration'
+    );
+
+    if (!durationEl || !['--:--', ''].includes(durationEl.textContent.trim())) return;
 
     const cardId = card.getAttribute('data-video-id');
-    const videoObj = Array.isArray(videos) ? videos.find((v) => v.id === cardId) : null;
+
+    const videoObj = Array.isArray(videos)
+      ? videos.find((v) => String(v.id) === String(cardId))
+      : null;
+
     if (!videoObj) return;
 
     const url = videoObj.url || videoObj.videoUrl || '';
+
     if (url.includes('cloudinary.com')) {
       const mp4Url = url.replace(/\.(jpg|jpeg|png|webp|gif)$/i, '.mp4');
+
       fetchCloudinaryDuration(mp4Url, (formatted) => {
+        if (!formatted || formatted === '--:--') return;
+
         durationEl.textContent = formatted;
-        videoObj.duration = formatted; // حفظها في الكائن
+        videoObj.duration = formatted;
       });
     }
   });
 }
+
 
 function stopAndRemovePreview(card) {
     if (!card) return;
