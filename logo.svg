@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 320 90"
+     width="320" height="90">
+  <rect x="5" y="10" width="70" height="70"
+        rx="19" fill="#F00020"/>
+  <path d="M32 27 L32 63 L58 45 Z"
+        fill="#FFFFFF"/>
+  <text x="88" y="59"
+        font-family="Arial, sans-serif"
+        font-size="43"
+        font-weight="900"
+        fill="#F00020">Y-</text>
+  <text x="147" y="59"
+        font-family="Arial, sans-serif"
+        font-size="43"
+        font-weight="900"
+        fill="currentColor">TUBE</text>
+</svg>
