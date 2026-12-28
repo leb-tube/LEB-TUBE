@@ -1355,9 +1355,7 @@ function createVideoCard(video) {
                <img src="${video.thumbnail || 'https://placehold.co'}" 
                          alt="${video.title}"
                          onerror="this.src='https://placehold.co'">
-                    ${videoSrc ? `
-                     
-                    ` : ''}
+                    ${videoSrc ? `  
             <div class="video-duration">${video.duration || '--:--'}</div>
             <div class="video-play-overlay">
                 <button class="play-card-btn" onclick="event.stopPropagation(); playVideo('${video.id}')">
