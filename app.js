@@ -425,11 +425,7 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
           revealed = true;
           setTimeout(() => frame.classList.add('is-ready'), 350);
         };
-        const durationVideoId = foundVideo?.id || cardId;
-
-    if (ytId && durationVideoId) {
-        readYouTubeFrameDuration(frame, durationVideoId);
-    }
+       
         frame.addEventListener('load', reveal, { once: true });
         setTimeout(reveal, 1200);
       } else {
@@ -504,7 +500,11 @@ if (frame.readyState >= 1) {
     if (window.matchMedia('(hover: none)').matches) return;
     const card = e.target.closest('.video-card, .suggested-video');
     if (card) startCardPreview(card, 10);
-     
+     const durationVideoId = foundVideo?.id || cardId;
+
+    if (ytId && durationVideoId) {
+        readYouTubeFrameDuration(frame, durationVideoId);
+    }
   });
 
   document.addEventListener('mouseout', (e) => {
