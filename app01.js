@@ -1639,7 +1639,7 @@ function updateVideoDuration(videoId, formatted) {
     if (!video) return;
 
     // حفظ المدة في بيانات الفيديو
-    video-duration = formatted;
+    video.duration = formatted;
 
     // تحديث البطاقة العادية فقط
     document.querySelectorAll('.video-card').forEach(videoCard => {
