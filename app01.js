@@ -37,7 +37,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             setupRealtimeListeners();
 
             loadVideos();
-           autoFillMissingDurations();
+           
 
             setTimeout(() => {
                 if (isAdmin()) {
@@ -1315,24 +1315,27 @@ if (activePreviewCard) {
                 });
         }
 
-        function showVideoInfo(videoId) {
-            if (!isAdmin()) return;
+      
+function showVideoInfo(videoId) {
+    if (!isAdmin()) return;
 
-            const video = videos.find(v => v.id === videoId);
-            if (!video) return;
+    const video = videos.find(v => v.id === videoId);
+    if (!video) return;
 
-            const videoInfo = `
+    const videoInfo = `
         معلومات الفيديو:
         - المعرف: ${video.id}
         - العنوان: ${video.title}
         - المستخدم: ${video.userName} (${video.userId})
         - المشاهدات: ${video.views || 0}
         - الإعجابات: ${video.likes || 0}
+        - مدة الفيديو: ${video.duration || '--:--'}
         - تاريخ الإضافة: ${new Date(video.createdAt).toLocaleString()}
     `;
 
-            alert(videoInfo);
-        }
+    alert(videoInfo);
+}
+
 
 function createVideoCard(video) {
     const videoCard = document.createElement('div');
