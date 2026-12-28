@@ -1390,9 +1390,29 @@ function createVideoCard(video) {
     });
 
     return videoCard;
+  updateVideoDuration(videoId, formatted);
 }
 
+function updateVideoDuration(videoId, formatted) {
+    if (!formatted || formatted === '--:--') return;
 
+    const video = videos.find(v => String(v.id) === String(videoId));
+    if (!video) return;
+
+    // حفظ المدة في بيانات الفيديو
+    video.duration = formatted;
+
+    // تحديث البطاقة العادية فقط
+    document.querySelectorAll('.video-card').forEach(videoCard => {
+        if (videoCard.getAttribute('data-video-id') !== String(videoId)) return;
+
+        const durationEl = videoCard.querySelector('.video-duration');
+
+        if (durationEl) {
+            durationEl.textContent = formatted;
+        }
+    });
+}
 
 function stopAndRemovePreview(card) {
     if (!card) return;
