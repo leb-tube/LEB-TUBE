@@ -619,6 +619,7 @@ function formatYTCardDuration(seconds) {
                     ${videoSrc ? `
                      
                     ` : ''}
+                    <div class="suggested-duration">${video.duration || '--:--'}</div>
                 </div>
                 <div class="suggested-info">
                     <h4 class="suggested-title">${video.title || 'بدون عنوان'}</h4>
