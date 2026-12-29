@@ -611,7 +611,7 @@ function formatYTCardDuration(seconds) {
     suggested.forEach(video => {
         const videoSrc = video.url || video.videoUrl || '';
         html += `
-            <div class="suggested-video" onclick="playVideo('${video.id}')">
+               <div class="suggested-video" data-video-id="${video.id}" onclick="playVideo('${video.id}')">
                 <div class="suggested-thumbnail" style="position: relative; overflow: hidden;">
                     <img src="${video.thumbnail || 'https://placehold.co'}" 
                          alt="${video.title}"
@@ -1737,67 +1737,99 @@ function createVideoCard(video) {
     console.log('✅ تم تفعيل تحديث صور أصحاب الفيديوهات');
 
 })();
-function updateVideoDuration(videoId, formatted) {
-    if (!formatted || formatted === '--:--') return;
 
-    const video = videos.find(v => String(v.id) === String(videoId));
-    if (!video) return;
+function updateVideoDuration(videoId, formattedDuration) {
+    if (
+        !videoId ||
+        !formattedDuration ||
+        formattedDuration === '--:--' ||
+        formattedDuration === '0:00'
+    ) return;
 
-    // حفظ المدة في بيانات الفيديو
-    video.duration = formatted;
+    const id = String(videoId);
 
-    // تحديث البطاقة العادية فقط
-    document.querySelectorAll('.video-card').forEach(videoCard => {
-        if (videoCard.getAttribute('data-video-id') !== String(videoId)) return;
+    // تحديث بيانات الفيديو
+    const videoObj = Array.isArray(videos)
+        ? videos.find(v => String(v.id) === id)
+        : null;
 
-        const durationEl = videoCard.querySelector('.video-duration');
+    if (videoObj) {
+        videoObj.duration = formattedDuration;
+    }
+
+    // تحديث البطاقة العادية والمقترحة
+    document.querySelectorAll(
+        '.video-card[data-video-id], .suggested-video[data-video-id]'
+    ).forEach(card => {
+
+        if (String(card.dataset.videoId) !== id) return;
+
+        const durationEl = card.querySelector(
+            '.video-duration, .suggested-duration'
+        );
 
         if (durationEl) {
-            durationEl.textContent = formatted;
+            durationEl.textContent = formattedDuration;
         }
     });
+
+    console.log('✅ تم تحديث المدة:', id, formattedDuration);
 }
-// استخراج مدة الفيديو عند تحميل بياناته
-if (frame.tagName === 'VIDEO') {
 
-    const syncDuration = () => {
-        const formatted = formatDuration(frame.duration);
 
-        if (formatted === '--:--') return;
-
-        const videoId = foundVideo?.id || cardId;
-
-        if (videoId) {
-            updateVideoDuration(videoId, formatted);
-        }
-    };
-
-    frame.addEventListener('loadedmetadata', syncDuration);
-    frame.addEventListener('durationchange', syncDuration);
-
-    if (frame.readyState >= 1) {
-        syncDuration();
-    }
-}
 function autoFillMissingDurations() {
-  document.querySelectorAll('.video-card, .suggested-video').forEach((card) => {
-    const durationEl = card.querySelector('.video-duration');
-    if (!durationEl || durationEl.textContent.trim() !== '--:--') return;
 
-    const cardId = card.getAttribute('data-video-id');
-    const videoObj = Array.isArray(videos) ? videos.find((v) => v.id === cardId) : null;
-    if (!videoObj) return;
+    document.querySelectorAll(
+        '.video-card, .suggested-video'
+    ).forEach(card => {
 
-    const url = videoObj.url || videoObj.videoUrl || '';
-    if (url.includes('cloudinary.com')) {
-      const mp4Url = url.replace(/\.(jpg|jpeg|png|webp|gif)$/i, '.mp4');
-      fetchCloudinaryDuration(mp4Url, (formatted) => {
-        durationEl.textContent = formatted;
-        videoObj.duration = formatted; // حفظها في الكائن
-      });
-    }
-  });
+        const durationEl = card.querySelector(
+            '.video-duration, .suggested-duration'
+        );
+
+        if (
+            !durationEl ||
+            durationEl.textContent.trim() !== '--:--'
+        ) return;
+
+        const cardId = String(card.getAttribute('data-video-id') || '');
+
+        if (!cardId) return;
+
+        const videoObj = Array.isArray(videos)
+            ? videos.find(v => String(v.id) === cardId)
+            : null;
+
+        if (!videoObj) return;
+
+        // إذا كانت المدة محفوظة بالفعل
+        if (videoObj.duration && videoObj.duration !== '--:--') {
+            durationEl.textContent = videoObj.duration;
+            return;
+        }
+
+        const url = videoObj.url || videoObj.videoUrl || '';
+
+        // Cloudinary فقط
+        if (!url.includes('cloudinary.com')) return;
+
+        const mp4Url = url.replace(
+            /\.(jpg|jpeg|png|webp|gif)$/i,
+            '.mp4'
+        );
+
+        fetchCloudinaryDuration(mp4Url, formatted => {
+
+            if (!formatted || formatted === '--:--' || formatted === '0:00') {
+                return;
+            }
+
+            updateVideoDuration(videoObj.id, formatted);
+
+        });
+    });
 }
+
 
 function stopAndRemovePreview(card) {
     if (!card) return;
@@ -1808,6 +1840,7 @@ function stopAndRemovePreview(card) {
     });
     card.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
 }
+
 
 
 
@@ -4981,106 +5014,4 @@ function getChannelAvatarUrl(sub, channelId, activeUser) {
     );
 }
 //**************//
-
-async function readYouTubeFrameDuration(frame, videoId) {
-    try {
-        await ensureYTDurationAPI();
-
-        if (!frame || !frame.isConnected || frame.dataset.durationReaderAttached) {
-            return;
-        }
-
-        // تفعيل enablejsapi=1 في رابط الـ iframe لضمان استجابة مشغل يوتيوب
-        if (frame.src && !frame.src.includes('enablejsapi=1')) {
-            const separator = frame.src.includes('?') ? '&' : '?';
-            frame.src = `${frame.src}${separator}enablejsapi=1`;
-        }
-
-        frame.dataset.durationReaderAttached = '1';
-
-        let attempts = 0;
-        let timer = null;
-        let isResolved = false;
-
-        const stopPolling = () => {
-            if (timer) {
-                clearInterval(timer);
-                timer = null;
-            }
-        };
-
-        const checkDuration = (player) => {
-            if (isResolved || !frame.isConnected) {
-                stopPolling();
-                return;
-            }
-
-            try {
-                if (player && typeof player.getDuration === 'function') {
-                    const seconds = player.getDuration();
-                    if (seconds && seconds > 0) {
-                        isResolved = true;
-                        stopPolling();
-
-                        const formatted = formatYTCardDuration(seconds);
-                        updateVideoDuration(videoId, formatted);
-                        console.log('✅ مدة YouTube:', videoId, formatted);
-                        return;
-                    }
-                }
-            } catch (e) {
-                // تجاهل أخطاء التهيئة المبكرة أثناء تحميل المشغل
-            }
-
-            attempts++;
-            if (attempts >= 30) {
-                stopPolling();
-                console.warn('⚠️ تعذر استخراج مدة الفيديو:', videoId);
-            }
-        };
-
-        new YT.Player(frame, {
-            events: {
-                onReady: (event) => {
-                    checkDuration(event.target);
-                    if (!isResolved && !timer) {
-                        timer = setInterval(() => {
-                            checkDuration(event.target);
-                        }, 500);
-                    }
-                },
-                onStateChange: (event) => {
-                    checkDuration(event.target);
-                },
-                onError: (event) => {
-                    stopPolling();
-                    console.warn('⚠️ خطأ من مشغل YouTube للفيديو:', videoId, event.data);
-                }
-            }
-        });
-    } catch (error) {
-        console.error('❌ خطأ في استخراج مدة YouTube:', error);
-    }
-}
-function updateVideoDuration(videoId, formattedDuration) {
-    if (!videoId || !formattedDuration || formattedDuration === '0:00') return;
-
-    // 1. تحديث الواجهة دائماً
-    const durationEl = document.querySelector(`[data-video-id="${videoId}"] .video-duration`);
-    if (durationEl) {
-        durationEl.textContent = formattedDuration;
-    }
-
-    // 2. التحقق قبل الإرسال إلى Firebase لتجنب permission_denied
-    const currentUser = firebase.auth().currentUser;
-    const videoObj = window.allVideos?.find(v => v.id === videoId || v.videoId === videoId);
-
-    const isOwner = currentUser && videoObj && videoObj.ownerId === currentUser.uid;
-    const hasNoRealDuration = !videoObj?.duration || ['0:00', '00:00', '--:--', ''].includes(videoObj.duration);
-
-    if (currentUser && (isOwner || hasNoRealDuration)) {
-        firebase.database().ref(`videos/${videoId}/duration`).set(formattedDuration)
-            .catch(() => {}); // تجاهل صامت إذا كانت القاعدة تمنع التعديل
-    }
-}
-
+ 
