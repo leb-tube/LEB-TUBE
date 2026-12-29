@@ -5062,4 +5062,25 @@ async function readYouTubeFrameDuration(frame, videoId) {
         console.error('❌ خطأ في استخراج مدة YouTube:', error);
     }
 }
+function updateVideoDuration(videoId, formattedDuration) {
+    if (!videoId || !formattedDuration || formattedDuration === '0:00') return;
+
+    // 1. تحديث الواجهة دائماً
+    const durationEl = document.querySelector(`[data-video-id="${videoId}"] .video-duration`);
+    if (durationEl) {
+        durationEl.textContent = formattedDuration;
+    }
+
+    // 2. التحقق قبل الإرسال إلى Firebase لتجنب permission_denied
+    const currentUser = firebase.auth().currentUser;
+    const videoObj = window.allVideos?.find(v => v.id === videoId || v.videoId === videoId);
+
+    const isOwner = currentUser && videoObj && videoObj.ownerId === currentUser.uid;
+    const hasNoRealDuration = !videoObj?.duration || ['0:00', '00:00', '--:--', ''].includes(videoObj.duration);
+
+    if (currentUser && (isOwner || hasNoRealDuration)) {
+        firebase.database().ref(`videos/${videoId}/duration`).set(formattedDuration)
+            .catch(() => {}); // تجاهل صامت إذا كانت القاعدة تمنع التعديل
+    }
+}
 
