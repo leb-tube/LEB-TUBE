@@ -1301,7 +1301,7 @@ if (video && video.userId) {
             });
         }
     }
-
+readYouTubeFrameDuration(frame, videoId);
     loadSuggestedVideos(video.id);
     loadComments(video.id);
 
@@ -4945,34 +4945,7 @@ function getChannelAvatarUrl(sub, channelId, activeUser) {
     );
 }
 //**************//
-function updateVideoDuration(videoId, formattedDuration) {
-    if (!videoId || !formattedDuration) return;
 
-    // 1. الوصول إلى البطاقة عبر data-video-id أو عبر رابط الـ iframe نفسه
-    const targetFrame = document.querySelector(
-        `iframe[data-video-id="${videoId}"], iframe[src*="${videoId}"]`
-    );
-    const card =
-        document.querySelector(`[data-video-id="${videoId}"]`)?.closest('[data-video-id]') ||
-        targetFrame?.parentElement;
-
-    // 2. البحث عن عنصر .video-duration وتحديثه
-    const durationEl =
-        card?.querySelector('.video-duration') ||
-        targetFrame?.closest('div')?.parentElement?.querySelector('.video-duration');
-
-    if (durationEl) {
-        durationEl.textContent = formattedDuration;
-        durationEl.style.display = 'inline-block';
-    }
-
-    // 3. حفظ المدة في localStorage لتظهر فوراً في المرات القادمة دون انتظار
-    try {
-        const cache = JSON.parse(localStorage.getItem('yt_durations_cache') || '{}');
-        cache[videoId] = formattedDuration;
-        localStorage.setItem('yt_durations_cache', JSON.stringify(cache));
-    } catch (e) {}
-}
 async function readYouTubeFrameDuration(frame, videoId) {
     try {
         await ensureYTDurationAPI();
