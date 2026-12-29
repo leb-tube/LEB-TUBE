@@ -594,6 +594,8 @@ function setCardDuration(card, formatted) {
 /* ============================================================
    [4] قراءة المدة لبطاقة واحدة
    ============================================================ */
+
+/*===========================================*/
 async function readDurationForCard(card) {
     if (!card) return null;
 
@@ -642,86 +644,77 @@ async function readDurationForCard(card) {
             let attempts = 0;
             let done = false;
 
-            const cleanup = () => {
-                if (timer) { clearInterval(timer); timer = null; }
-                try { player?.destroy?.(); } catch (_) {}
-                try { host?.remove?.(); } catch (_) {}
-            };
+       const cleanup = () => {
+    if (timer) { clearInterval(timer); timer = null; }
+    try { player?.destroy?.(); } catch (_) {}
+    try { host?.remove?.(); } catch (_) {}
+};
 
-            const finish = (seconds) => {
-                if (done) return;
-                done = true;
-                const formatted = formatYTDuration(seconds);
-                setCachedDuration(youtubeId, formatted);
-                setCardDuration(card, formatted);
-                if (typeof updateVideoDuration === 'function') {
-                    updateVideoDuration(videoId || youtubeId, formatted);
-                }
-                cleanup();
-                console.log('🎯 مدة:', youtubeId, '=', seconds, '→', formatted);
-                resolve({ youtubeId, seconds, formatted });
-            };
+const fail = (reason) => {
+    if (done) return;
+    done = true;
+    cleanup();
+    // ⚠️ امسح العلامة عند الفشل حتى تُعاد المحاولة
+    try { delete card.dataset.durationReaderAttached; } catch (_) {}
+    console.warn('❌ فشل:', youtubeId, reason);
+    resolve(null);
+};
 
-            const poll = () => {
-                if (done) return;
-                try {
-                    const s = player?.getDuration?.() ?? 0;
-                    if (attempts % 5 === 0) console.debug('🔄 poll', attempts, 'duration=', s);
-                    if (s > 0) return finish(s);
-                } catch (_) {}
-                if (++attempts >= MAX) {
-                    done = true;
-                    cleanup();
-                    console.warn('⏰ timeout:', youtubeId);
-                    resolve(null);
-                }
-            };
-
-            try {
-                player = new YT.Player(host, {
-                    videoId: youtubeId,
-                    playerVars: {
-                        autoplay: 0,
-                        controls: 0,
-                        mute: 1,
-                        rel: 0,
-                        modestbranding: 1,
-                    },
-                    events: {
-                        onReady: () => {
-                            console.debug('✅ onReady:', youtubeId);
-                            poll();
-                            if (!done) timer = setInterval(poll, MS);
-                        },
-                        onStateChange: (e) => {
-                            try {
-                                const s = e.target.getDuration();
-                                if (s > 0) finish(s);
-                            } catch (_) {}
-                        },
-                        onError: (e) => {
-                            console.warn('❌ YT onError:', youtubeId, 'code=', e.data);
-                            done = true;
-                            cleanup();
-                            resolve(null);
-                        },
-                    },
-                });
-            } catch (syncErr) {
-                console.warn('❌ YT.Player رفض المعرف:', youtubeId, syncErr.message);
-                done = true;
-                cleanup();
-                resolve(null);
-            }
-        });
-    } catch (err) {
-        try { player?.destroy?.(); } catch (_) {}
-        try { host?.remove?.(); } catch (_) {}
-        try { delete card.dataset.durationReaderAttached; } catch (_) {}
-        console.error('🔴 خطأ في قراءة المدة:', youtubeId, err);
-        return null;
+const finish = (seconds) => {
+    if (done) return;
+    done = true;
+    const formatted = formatYTDuration(seconds);
+    setCachedDuration(youtubeId, formatted);
+    setCardDuration(card, formatted);
+    if (typeof updateVideoDuration === 'function') {
+        updateVideoDuration(videoId || youtubeId, formatted);
     }
+    cleanup();
+    // ✅ أبقِ العلامة عند النجاح
+    card.dataset.durationReaderAttached = '1';
+    console.log('🎯 مدة:', youtubeId, '=', seconds, '→', formatted);
+    resolve({ youtubeId, seconds, formatted });
+};
+
+const poll = () => {
+    if (done) return;
+    try {
+        const s = player?.getDuration?.() ?? 0;
+        if (attempts % 5 === 0) console.debug('🔄 poll', attempts, 'duration=', s);
+        if (s > 0) return finish(s);
+    } catch (_) {}
+    if (++attempts >= MAX) return fail('timeout');
+};
+
+try {
+    player = new YT.Player(host, {
+        videoId: youtubeId,
+        playerVars: {
+            autoplay: 0,
+            controls: 0,
+            mute: 1,
+            rel: 0,
+            modestbranding: 1,
+        },
+        events: {
+            onReady: () => {
+                console.debug('✅ onReady:', youtubeId);
+                poll();
+                if (!done) timer = setInterval(poll, MS);
+            },
+            onStateChange: (e) => {
+                try {
+                    const s = e.target.getDuration();
+                    if (s > 0) finish(s);
+                } catch (_) {}
+            },
+            onError: (e) => fail(`YT onError code=${e.data}`),
+        },
+    });
+} catch (syncErr) {
+    fail(`YT.Player رفض: ${syncErr.message}`);
 }
+  
 
 /* ============================================================
    [5] جمع البطاقات + التشغيل المتوازي
