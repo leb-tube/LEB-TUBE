@@ -1002,9 +1002,9 @@ function createVideoCard(video) {
                 </button>
             </div>` : ''}
 
-            <div class="video-duration"
-                 data-video-id="${video.id}"
-                 data-youtube-id="${youtubeId || ''}">${initialDuration}</div>
+          <div class="video-duration"
+     data-youtube-id="${youtubeId || ''}">${initialDuration}</div>
+
         </div>
 
         <div class="video-info">
