@@ -619,7 +619,6 @@ function formatYTCardDuration(seconds) {
                     ${videoSrc ? `
                      
                     ` : ''}
-                    <div class="suggested-duration">${video.duration || '--:--'}</div>
                 </div>
                 <div class="suggested-info">
                     <h4 class="suggested-title">${video.title || 'بدون عنوان'}</h4>
@@ -3764,7 +3763,6 @@ function createTrendingVideoCard(video, filterType, rank) {
             <img src="${video.thumbnail || defaultThumb}" 
                  alt="${video.title || 'فيديو'}"
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
-            <div class="suggested-duration">${video.duration || '--:--'}</div>
         </div>
         <div class="video-info">
             <div class="channel-avatar" data-user-id="${video.userId || ''}">${channelAvatarHtml}</div>
@@ -4645,7 +4643,6 @@ function loadHistoryContent() {
                         <img src="${video.thumbnail || defaultThumb}" 
                              alt="${video.title || 'فيديو'}"
                              onerror="this.onerror=null; this.src='${defaultThumb}';">
-                        <div class="suggested-duration">${video.duration || '--:--'}</div>
                     </div>
                     <div class="video-info">
                         <div class="channel-avatar" data-user-id="${video.userId || ''}">${channelAvatarHtml}</div>
@@ -4765,7 +4762,6 @@ function loadWatchLaterContent() {
                         <img src="${video.thumbnail || defaultThumb}" 
                              alt="${video.title || 'فيديو'}"
                              onerror="this.onerror=null; this.src='${defaultThumb}';">
-                        <div class="suggested-duration">${video.duration || '--:--'}</div>
                         <button class="remove-watch-later-btn" onclick="event.stopPropagation(); toggleWatchLater('${video.id}')" title="إزالة من القائمة">
                             <i class="fas fa-times"></i>
                         </button>
