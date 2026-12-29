@@ -4973,4 +4973,84 @@ function updateVideoDuration(videoId, formattedDuration) {
         localStorage.setItem('yt_durations_cache', JSON.stringify(cache));
     } catch (e) {}
 }
+async function readYouTubeFrameDuration(frame, videoId) {
+    try {
+        await ensureYTDurationAPI();
+
+        if (!frame || !frame.isConnected || frame.dataset.durationReaderAttached) {
+            return;
+        }
+
+        // تفعيل enablejsapi=1 في رابط الـ iframe لضمان استجابة مشغل يوتيوب
+        if (frame.src && !frame.src.includes('enablejsapi=1')) {
+            const separator = frame.src.includes('?') ? '&' : '?';
+            frame.src = `${frame.src}${separator}enablejsapi=1`;
+        }
+
+        frame.dataset.durationReaderAttached = '1';
+
+        let attempts = 0;
+        let timer = null;
+        let isResolved = false;
+
+        const stopPolling = () => {
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+        };
+
+        const checkDuration = (player) => {
+            if (isResolved || !frame.isConnected) {
+                stopPolling();
+                return;
+            }
+
+            try {
+                if (player && typeof player.getDuration === 'function') {
+                    const seconds = player.getDuration();
+                    if (seconds && seconds > 0) {
+                        isResolved = true;
+                        stopPolling();
+
+                        const formatted = formatYTCardDuration(seconds);
+                        updateVideoDuration(videoId, formatted);
+                        console.log('✅ مدة YouTube:', videoId, formatted);
+                        return;
+                    }
+                }
+            } catch (e) {
+                // تجاهل أخطاء التهيئة المبكرة أثناء تحميل المشغل
+            }
+
+            attempts++;
+            if (attempts >= 30) {
+                stopPolling();
+                console.warn('⚠️ تعذر استخراج مدة الفيديو:', videoId);
+            }
+        };
+
+        new YT.Player(frame, {
+            events: {
+                onReady: (event) => {
+                    checkDuration(event.target);
+                    if (!isResolved && !timer) {
+                        timer = setInterval(() => {
+                            checkDuration(event.target);
+                        }, 500);
+                    }
+                },
+                onStateChange: (event) => {
+                    checkDuration(event.target);
+                },
+                onError: (event) => {
+                    stopPolling();
+                    console.warn('⚠️ خطأ من مشغل YouTube للفيديو:', videoId, event.data);
+                }
+            }
+        });
+    } catch (error) {
+        console.error('❌ خطأ في استخراج مدة YouTube:', error);
+    }
+}
 
