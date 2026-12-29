@@ -1452,6 +1452,48 @@ if (video && video.userId) {
 function getYoutubeIdFromCard(card) {
   return card.dataset.youtubeId || card.dataset.videoId || null;
 }
+/* ============================================================
+   1) تحميل YouTube IFrame API (مرة واحدة)
+   ============================================================ */
+function ensureYTDurationAPI() {
+  if (window.YT?.Player) return Promise.resolve();
+
+  if (window._ytApiPromise) return window._ytApiPromise;
+
+  window._ytApiPromise = new Promise((resolve, reject) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      try { prev?.(); } catch (_) {}
+      resolve();
+    };
+
+    // إن كان السكربت مضافاً مسبقاً لكن لم يُنفَّذ بعد
+    if (document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+      // انتظر حدث الـ ready فقط
+      return;
+    }
+
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.async = true;
+    s.onerror = () => reject(new Error('فشل تحميل YouTube IFrame API'));
+    document.head.appendChild(s);
+  });
+
+  return window._ytApiPromise;
+}
+
+/* ============================================================
+   2) تنسيق المدة  →  "12:34" أو "1:02:03"
+   ============================================================ */
+function formatYTCardDuration(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+}
  async function readDurationForCard(card) {
   const videoId = getYoutubeIdFromCard(card);
   if (!videoId) return null;
