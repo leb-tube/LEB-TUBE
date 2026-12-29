@@ -1288,26 +1288,53 @@ if (video && video.userId) {
     }
 
     // تحديث المشاهدات وتسجيل السجل
-    if (video.id) {
-        const newViews = (video.views || 0) + 1;
-        database.ref('videos/' + video.id).update({
-            views: newViews
-        });
+   
+if (video.id) {
+
+    // تحديث عدد المشاهدات فقط في Firebase
+    const viewsRef = database.ref(`videos/${video.id}/views`);
+
+    viewsRef.transaction(currentViews => {
+        return (Number(currentViews) || 0) + 1;
+    }).then(result => {
+
+        if (!result.committed) return;
+
+        const newViews = Number(result.snapshot.val()) || 0;
+
+        // تحديث البيانات المحلية
         video.views = newViews;
 
-        if (!fastMode && currentUser) {
-            database.ref(`users/${currentUser.uid}/history/${video.id}`).set({
-                watchedAt: Date.now()
-            });
+        // تحديث عدد المشاهدات في المشغل الكبير
+        if (videoViews) {
+            videoViews.textContent = `${newViews} 👁`;
         }
+
+    }).catch(error => {
+        console.error('❌ تعذر تحديث المشاهدات:', error);
+    });
+
+    // تسجيل سجل المشاهدة
+    if (!fastMode && currentUser) {
+        database.ref(
+            `users/${currentUser.uid}/history/${video.id}`
+        ).set({
+            watchedAt: Date.now()
+        }).catch(error => {
+            console.error('تعذر حفظ سجل المشاهدة:', error);
+        });
     }
+}
 
-    loadSuggestedVideos(video.id);
-    loadComments(video.id);
+// تحميل الفيديوهات المقترحة والتعليقات
+loadSuggestedVideos(video.id);
+loadComments(video.id);
 
-    if (fastMode) {
-        const videoContent = document.querySelector('.video-player-content');
-        if (videoContent) videoContent.scrollTop = 0;
+if (fastMode) {
+    const videoContent = document.querySelector('.video-player-content');
+
+    if (videoContent) {
+        videoContent.scrollTop = 0;
     }
 }
 
