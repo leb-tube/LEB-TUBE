@@ -1776,7 +1776,10 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                         const card = createVideoCard(video);
                         if (card) videoGrid.appendChild(card);
                     });
-
+                   // بعد رسم كل البطاقات
+if (typeof autoUpdateDurations === 'function') {
+    setTimeout(() => autoUpdateDurations(), 100);
+}
                 })
                 .catch(error => {
                     console.error('❌ خطأ في تحميل الفيديوهات:', error);
