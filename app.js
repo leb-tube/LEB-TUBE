@@ -612,7 +612,7 @@ function formatYTCardDuration(seconds) {
         const videoSrc = video.url || video.videoUrl || '';
         html += `
                <div class="suggested-video" data-video-id="${video.id}" onclick="playVideo('${video.id}')">
-                <div class="suggested-thumbnail" style="position: relative; overflow: hidden;">
+                  <div class="suggested-thumbnail" style="position: relative; overflow: hidden;">
                     <img src="${video.thumbnail || 'https://placehold.co'}" 
                          alt="${video.title}"
                          onerror="this.src='https://placehold.co'">
@@ -1740,26 +1740,45 @@ function createVideoCard(video) {
 
 })();
 
-function updateVideoDuration(videoId, formatted) {
-    if (!formatted || formatted === '--:--') return;
 
-    const video = videos.find(v => String(v.id) === String(videoId));
-    if (!video) return;
+function updateVideoDuration(videoId, formattedDuration) {
+    if (
+        !videoId ||
+        !formattedDuration ||
+        formattedDuration === '--:--' ||
+        formattedDuration === '0:00'
+    ) return;
 
-    // حفظ المدة في بيانات الفيديو
-    suggested-duration = formatted;
+    const id = String(videoId);
 
-    // تحديث البطاقة العادية فقط
-    document.querySelectorAll('.video-card').forEach(videoCard => {
-        if (videoCard.getAttribute('data-video-id') !== String(videoId)) return;
+    // تحديث بيانات الفيديو
+    const videoObj = Array.isArray(videos)
+        ? videos.find(v => String(v.id) === id)
+        : null;
 
-        const durationEl = videoCard.querySelector('.suggested-duration');
+    if (videoObj) {
+        videoObj.duration = formattedDuration;
+    }
+
+    // تحديث البطاقة العادية والمقترحة
+    document.querySelectorAll(
+        '.video-card[data-video-id], .suggested-video[data-video-id]'
+    ).forEach(card => {
+
+        if (String(card.dataset.videoId) !== id) return;
+
+        const durationEl = card.querySelector(
+            '.video-duration, .suggested-duration'
+        );
 
         if (durationEl) {
-            durationEl.textContent = formatted;
+            durationEl.textContent = formattedDuration;
         }
     });
+
+    console.log('✅ تم تحديث المدة:', id, formattedDuration);
 }
+
 
 function stopAndRemovePreview(card) {
     if (!card) return;
