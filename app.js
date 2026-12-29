@@ -2914,16 +2914,14 @@ function closeSidebar() {
     const years = Math.floor(diffDays / 365);
     return `${years} year${years > 1 ? 's' : ''} ago`;
 }
-
-
-function showPage(pageId) {
+      function showPage(pageId) {
     console.log('🔄 جاري إظهار الصفحة:', pageId);
 
-    const allPages = [
+       const allPages = [
         'home-page',
         'trending-page',
         'subscriptions-page',
-        'Maktaba-page',
+        'Maktaba-page',           
         'history-page',
         'watch-later-page',
         'profile-page',
@@ -2932,6 +2930,7 @@ function showPage(pageId) {
         'login-page',
         'register-page'
     ];
+
 
     allPages.forEach(page => {
         const pageElement = document.getElementById(page);
@@ -2958,14 +2957,8 @@ function showPage(pageId) {
 
     if (typeof closeUserDropdown === 'function') closeUserDropdown();
     if (typeof closeNotifications === 'function') closeNotifications();
-
-    // بعد إظهار الصفحة — شغّل القراءة للبطاقات الجديدة
-    setTimeout(() => {
-        if (typeof autoUpdateDurations === 'function') {
-            autoUpdateDurations();
-        }
-    }, 150);
 }
+
 
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
