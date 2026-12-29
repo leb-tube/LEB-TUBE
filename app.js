@@ -596,6 +596,7 @@ function setCardDuration(card, formatted) {
    ============================================================ */
 
 /*===========================================*/
+/*===========================================*/
 async function readDurationForCard(card) {
     if (!card) return null;
 
@@ -635,8 +636,8 @@ async function readDurationForCard(card) {
 
         host = document.createElement('div');
         host.style.cssText =
-            'position:absolute;width:200px;height:120px;opacity:0;pointer-events:none;left:-9999px;';
-        card.appendChild(host);
+            'position:fixed;width:200px;height:120px;opacity:0;pointer-events:none;left:-9999px;top:0;z-index:-1;';
+        document.body.appendChild(host);
 
         return await new Promise((resolve) => {
             const MAX = 60;
@@ -644,77 +645,86 @@ async function readDurationForCard(card) {
             let attempts = 0;
             let done = false;
 
-       const cleanup = () => {
-    if (timer) { clearInterval(timer); timer = null; }
-    try { player?.destroy?.(); } catch (_) {}
-    try { host?.remove?.(); } catch (_) {}
-};
+            const cleanup = () => {
+                if (timer) { clearInterval(timer); timer = null; }
+                try { player?.destroy?.(); } catch (_) {}
+                try { host?.remove?.(); } catch (_) {}
+            };
 
-const fail = (reason) => {
-    if (done) return;
-    done = true;
-    cleanup();
-    // ⚠️ امسح العلامة عند الفشل حتى تُعاد المحاولة
-    try { delete card.dataset.durationReaderAttached; } catch (_) {}
-    console.warn('❌ فشل:', youtubeId, reason);
-    resolve(null);
-};
+            const fail = (reason) => {
+                if (done) return;
+                done = true;
+                cleanup();
+                // ⚠️ امسح العلامة عند الفشل حتى تُعاد المحاولة
+                try { delete card.dataset.durationReaderAttached; } catch (_) {}
+                console.warn('❌ فشل:', youtubeId, reason);
+                resolve(null);
+            };
 
-const finish = (seconds) => {
-    if (done) return;
-    done = true;
-    const formatted = formatYTDuration(seconds);
-    setCachedDuration(youtubeId, formatted);
-    setCardDuration(card, formatted);
-    if (typeof updateVideoDuration === 'function') {
-        updateVideoDuration(videoId || youtubeId, formatted);
-    }
-    cleanup();
-    // ✅ أبقِ العلامة عند النجاح
-    card.dataset.durationReaderAttached = '1';
-    console.log('🎯 مدة:', youtubeId, '=', seconds, '→', formatted);
-    resolve({ youtubeId, seconds, formatted });
-};
+            const finish = (seconds) => {
+                if (done) return;
+                done = true;
+                const formatted = formatYTDuration(seconds);
+                setCachedDuration(youtubeId, formatted);
+                setCardDuration(card, formatted);
+                if (typeof updateVideoDuration === 'function') {
+                    updateVideoDuration(videoId || youtubeId, formatted);
+                }
+                cleanup();
+                // ✅ أبقِ العلامة عند النجاح
+                card.dataset.durationReaderAttached = '1';
+                console.log('🎯 مدة:', youtubeId, '=', seconds, '→', formatted);
+                resolve({ youtubeId, seconds, formatted });
+            };
 
-const poll = () => {
-    if (done) return;
-    try {
-        const s = player?.getDuration?.() ?? 0;
-        if (attempts % 5 === 0) console.debug('🔄 poll', attempts, 'duration=', s);
-        if (s > 0) return finish(s);
-    } catch (_) {}
-    if (++attempts >= MAX) return fail('timeout');
-};
-
-try {
-    player = new YT.Player(host, {
-        videoId: youtubeId,
-        playerVars: {
-            autoplay: 0,
-            controls: 0,
-            mute: 1,
-            rel: 0,
-            modestbranding: 1,
-        },
-        events: {
-            onReady: () => {
-                console.debug('✅ onReady:', youtubeId);
-                poll();
-                if (!done) timer = setInterval(poll, MS);
-            },
-            onStateChange: (e) => {
+            const poll = () => {
+                if (done) return;
                 try {
-                    const s = e.target.getDuration();
-                    if (s > 0) finish(s);
+                    const s = player?.getDuration?.() ?? 0;
+                    if (attempts % 5 === 0) console.debug('🔄 poll', attempts, 'duration=', s);
+                    if (s > 0) return finish(s);
                 } catch (_) {}
-            },
-            onError: (e) => fail(`YT onError code=${e.data}`),
-        },
-    });
-} catch (syncErr) {
-    fail(`YT.Player رفض: ${syncErr.message}`);
+                if (++attempts >= MAX) return fail('timeout');
+            };
+
+            try {
+                player = new YT.Player(host, {
+                    videoId: youtubeId,
+                    playerVars: {
+                        autoplay: 0,
+                        controls: 0,
+                        mute: 1,
+                        rel: 0,
+                        modestbranding: 1,
+                    },
+                    events: {
+                        onReady: () => {
+                            console.debug('✅ onReady:', youtubeId);
+                            poll();
+                            if (!done) timer = setInterval(poll, MS);
+                        },
+                        onStateChange: (e) => {
+                            try {
+                                const s = e.target.getDuration();
+                                if (s > 0) finish(s);
+                            } catch (_) {}
+                        },
+                        onError: (e) => fail(`YT onError code=${e.data}`),
+                    },
+                });
+            } catch (syncErr) {
+                fail(`YT.Player رفض: ${syncErr.message}`);
+            }
+        });
+    } catch (err) {
+        try { player?.destroy?.(); } catch (_) {}
+        try { host?.remove?.(); } catch (_) {}
+        try { delete card.dataset.durationReaderAttached; } catch (_) {}
+        console.error('🔴 خطأ في قراءة المدة:', youtubeId, err);
+        return null;
+    }
 }
-        }
+      
 
 /* ============================================================
    [5] جمع البطاقات + التشغيل المتوازي
