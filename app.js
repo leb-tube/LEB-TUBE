@@ -1259,72 +1259,35 @@ if (video && video.userId) {
     }
 
     // التبديل بين مشغل كلاوديناري (video) ومشغل يوتيوب (iframe)
-  
-const isCloudinary =
-    video.platform === 'cloudinary' ||
-    (video.url && video.url.includes('cloudinary.com'));
+ const isCloudinary = video.platform === 'cloudinary' || (video.url && video.url.includes('cloudinary.com'));
 
-if (isCloudinary) {
-
-    // إيقاف YouTube دون تدمير المشغل
-    window.mainYTMode = 'cloudinary';
-    window.mainYTCurrentRequest = null;
-
-    stopMainYouTubeDurationPolling();
-
-    if (window.mainYTPlayerReady && window.mainYTPlayer) {
-        try {
-            window.mainYTPlayer.pauseVideo();
-        } catch (error) {}
-    } else if (!window.mainYTPlayerInitializing) {
+    if (isCloudinary && cloudinaryPlayer) {
+        // إيقاف يوتيوب تماماً
         videoIframe.src = 'about:blank';
-    }
+        videoIframe.style.display = 'none';
 
-    videoIframe.style.display = 'none';
-
-    if (cloudinaryPlayer) {
+        // تشغيل كلاوديناري مع إمكانية الكتم والتحكم الكامل
         cloudinaryPlayer.style.display = 'block';
         cloudinaryPlayer.src = video.url;
         cloudinaryPlayer.muted = false;
-
-        cloudinaryPlayer.onloadedmetadata = () => {
-            videoIframeContainer.classList.remove('loading');
-
-            const formatted = formatDuration(
-                cloudinaryPlayer.duration
-            );
-
-            if (formatted !== '--:--') {
-                updateVideoDuration(video.id, formatted);
-            }
-        };
-
-        cloudinaryPlayer.onerror = () => {
-            videoIframeContainer.classList.remove('loading');
-        };
-
+        cloudinaryPlayer.onloadeddata = () => videoIframeContainer.classList.remove('loading');
+        cloudinaryPlayer.onerror = () => videoIframeContainer.classList.remove('loading');
         cloudinaryPlayer.play().catch(() => {});
+    } else {
+        // إيقاف كلاوديناري تماماً
+        if (cloudinaryPlayer) {
+            cloudinaryPlayer.pause();
+            cloudinaryPlayer.muted = true;
+            cloudinaryPlayer.src = '';
+            cloudinaryPlayer.style.display = 'none';
+        }
+
+        // تشغيل يوتيوب
+        videoIframe.style.display = 'block';
+        videoIframe.src = getVideoEmbedUrl(video) || 'about:blank';
+        videoIframe.onload = () => videoIframeContainer.classList.remove('loading');
+        videoIframe.onerror = () => videoIframeContainer.classList.remove('loading');
     }
-
-} else {
-
-    // إيقاف Cloudinary
-    if (cloudinaryPlayer) {
-        cloudinaryPlayer.pause();
-        cloudinaryPlayer.muted = true;
-        cloudinaryPlayer.style.display = 'none';
-        cloudinaryPlayer.src = '';
-    }
-
-    // استخدام مشغل YouTube الكبير الموجود
-    videoIframe.style.display = 'block';
-
-    playMainYouTubeVideo(
-        video,
-        videoIframe,
-        videoIframeContainer
-    );
-}
 
     // تحديث المشاهدات وتسجيل السجل
     if (video.id) {
