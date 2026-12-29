@@ -1094,6 +1094,7 @@ function createVideoCard(video) {
     `;
 
     videoCard.addEventListener('click', () => playVideo(video.id));
+   });
     return videoCard;
 }
 /* ============================================================
