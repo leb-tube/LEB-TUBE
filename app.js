@@ -5321,17 +5321,3 @@ function getChannelAvatarUrl(sub, channelId, activeUser) {
     );
 }
 //**************//
- // كل 15 ثانية، أعد المحاولة للبطاقات العالقة
-setInterval(() => {
-    const stuck = [...document.querySelectorAll('.video-card, .suggested-video')]
-        .filter(c => {
-            const el = c.querySelector('.video-duration, .suggested-duration');
-            return el && el.textContent.trim() === '--:--' && c.dataset.youtubeId;
-        });
-
-    if (stuck.length) {
-        console.debug('🔄 إعادة محاولة:', stuck.length, 'بطاقة');
-        stuck.forEach(c => delete c.dataset.durationReaderAttached);
-        mapWithConcurrency(stuck, 3, readDurationForCard);
-    }
-}, 15000);
