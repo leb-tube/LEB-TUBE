@@ -392,15 +392,25 @@ body:has(.sidebar:not(.collapsed)) .page {
 
 .video-duration {
   position: absolute;
+  top: auto;
   bottom: 8px;
+  inset-inline-start: auto;
   inset-inline-end: 8px;
-  padding: 3px 6px;
-  background: rgba(0, 0, 0, .82);
+  width: fit-content;
+  height: fit-content;
+  max-height: max-content;
+  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.85);
   color: #fff;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
   border-radius: 4px;
+  pointer-events: none;
+  z-index: 2;
 }
+
   
 .video-info {
     display: flex;
