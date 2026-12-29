@@ -524,7 +524,288 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
   window.saveCurrentPreviewProgress = saveCurrentPreviewProgress;
   window.buildPreviewHtml = buildPreviewHtml;
 })();
+/* ============================================================
+   [1] تحميل YouTube IFrame API (مرة واحدة)
+   ============================================================ */
+function ensureYTDurationAPI() {
+    if (window.YT?.Player) return Promise.resolve();
+    if (window._ytApiPromise) return window._ytApiPromise;
 
+    window._ytApiPromise = new Promise((resolve, reject) => {
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+            try { prev?.(); } catch (_) {}
+            resolve();
+        };
+
+        // إن كان السكربت مضافاً مسبقاً، انتظر فقط
+        if (document.querySelector('script[src*="youtube.com/iframe_api"]')) return;
+
+        const s = document.createElement('script');
+        s.src = 'https://www.youtube.com/iframe_api';
+        s.async = true;
+        s.onerror = () => reject(new Error('فشل تحميل YouTube IFrame API'));
+        document.head.appendChild(s);
+    });
+
+    return window._ytApiPromise;
+}
+
+/* ============================================================
+   [2] كاش المدة (localStorage + Map)
+   ============================================================ */
+const _durationCache = new Map();
+
+function getCachedDuration(videoId) {
+    if (_durationCache.has(videoId)) return _durationCache.get(videoId);
+    try {
+        const all = JSON.parse(localStorage.getItem('ytDurations') || '{}');
+        if (all[videoId]) {
+            _durationCache.set(videoId, all[videoId]);
+            return all[videoId];
+        }
+    } catch (_) {}
+    return null;
+}
+
+function setCachedDuration(videoId, formatted) {
+    _durationCache.set(videoId, formatted);
+    try {
+        const all = JSON.parse(localStorage.getItem('ytDurations') || '{}');
+        all[videoId] = formatted;
+        localStorage.setItem('ytDurations', JSON.stringify(all));
+    } catch (_) {}
+}
+
+/* ============================================================
+   [3] تحديث عنصر المدة داخل بطاقة
+   ============================================================ */
+function setCardDuration(card, formatted) {
+    if (!card || !formatted) return;
+    const el = card.querySelector('.video-duration, .suggested-duration');
+    if (!el) return;
+    if (el.textContent.trim() === formatted) return;
+    el.textContent = formatted;
+    el.dataset.durationLoaded = '1';
+}
+
+/* ============================================================
+   [4] قراءة المدة لبطاقة واحدة
+   ============================================================ */
+async function readDurationForCard(card) {
+    if (!card) return null;
+
+    const videoId = card.dataset.videoId || null;
+    const youtubeId = (typeof getCardYoutubeId === 'function' ? getCardYoutubeId(card) : null)
+                   || card.dataset.youtubeId
+                   || null;
+
+    if (!youtubeId) {
+        console.debug('⏭️ تخطي بطاقة بدون YouTube ID:', videoId);
+        return null;
+    }
+
+    if (card.dataset.durationReaderAttached === '1') {
+        console.debug('⏭️ البطاقة مقروءة مسبقاً:', youtubeId);
+        return null;
+    }
+
+    // كاش
+    const cached = getCachedDuration(youtubeId);
+    if (cached) {
+        setCardDuration(card, cached);
+        card.dataset.durationReaderAttached = '1';
+        console.log('✅ من الكاش:', youtubeId, cached);
+        return { youtubeId, formatted: cached, fromCache: true };
+    }
+
+    card.dataset.durationReaderAttached = '1';
+
+    let host = null;
+    let player = null;
+    let timer = null;
+
+    try {
+        console.log('🔵 قراءة المدة:', youtubeId, '(بطاقة', videoId + ')');
+        await ensureYTDurationAPI();
+
+        host = document.createElement('div');
+        host.style.cssText =
+            'position:absolute;width:200px;height:120px;opacity:0;pointer-events:none;left:-9999px;';
+        card.appendChild(host);
+
+        return await new Promise((resolve) => {
+            const MAX = 60;
+            const MS = 500;
+            let attempts = 0;
+            let done = false;
+
+            const cleanup = () => {
+                if (timer) { clearInterval(timer); timer = null; }
+                try { player?.destroy?.(); } catch (_) {}
+                try { host?.remove?.(); } catch (_) {}
+            };
+
+            const finish = (seconds) => {
+                if (done) return;
+                done = true;
+                const formatted = formatYTDuration(seconds);
+                setCachedDuration(youtubeId, formatted);
+                setCardDuration(card, formatted);
+                if (typeof updateVideoDuration === 'function') {
+                    updateVideoDuration(videoId || youtubeId, formatted);
+                }
+                cleanup();
+                console.log('🎯 مدة:', youtubeId, '=', seconds, '→', formatted);
+                resolve({ youtubeId, seconds, formatted });
+            };
+
+            const poll = () => {
+                if (done) return;
+                try {
+                    const s = player?.getDuration?.() ?? 0;
+                    if (attempts % 5 === 0) console.debug('🔄 poll', attempts, 'duration=', s);
+                    if (s > 0) return finish(s);
+                } catch (_) {}
+                if (++attempts >= MAX) {
+                    done = true;
+                    cleanup();
+                    console.warn('⏰ timeout:', youtubeId);
+                    resolve(null);
+                }
+            };
+
+            try {
+                player = new YT.Player(host, {
+                    videoId: youtubeId,
+                    playerVars: {
+                        autoplay: 0,
+                        controls: 0,
+                        mute: 1,
+                        rel: 0,
+                        modestbranding: 1,
+                    },
+                    events: {
+                        onReady: () => {
+                            console.debug('✅ onReady:', youtubeId);
+                            poll();
+                            if (!done) timer = setInterval(poll, MS);
+                        },
+                        onStateChange: (e) => {
+                            try {
+                                const s = e.target.getDuration();
+                                if (s > 0) finish(s);
+                            } catch (_) {}
+                        },
+                        onError: (e) => {
+                            console.warn('❌ YT onError:', youtubeId, 'code=', e.data);
+                            done = true;
+                            cleanup();
+                            resolve(null);
+                        },
+                    },
+                });
+            } catch (syncErr) {
+                console.warn('❌ YT.Player رفض المعرف:', youtubeId, syncErr.message);
+                done = true;
+                cleanup();
+                resolve(null);
+            }
+        });
+    } catch (err) {
+        try { player?.destroy?.(); } catch (_) {}
+        try { host?.remove?.(); } catch (_) {}
+        try { delete card.dataset.durationReaderAttached; } catch (_) {}
+        console.error('🔴 خطأ في قراءة المدة:', youtubeId, err);
+        return null;
+    }
+}
+
+/* ============================================================
+   [5] جمع البطاقات + التشغيل المتوازي
+   ============================================================ */
+function collectDurationCards(root = document) {
+    return [...root.querySelectorAll('.video-card, .suggested-video')]
+        .filter(card => {
+            const hasDurationEl = card.querySelector('.video-duration, .suggested-duration');
+            const ytId = typeof getCardYoutubeId === 'function'
+                ? getCardYoutubeId(card)
+                : (card.dataset.youtubeId || null);
+            return hasDurationEl && ytId;
+        });
+}
+
+async function mapWithConcurrency(items, limit, worker) {
+    const results = new Array(items.length);
+    let i = 0;
+    const runners = Array.from(
+        { length: Math.min(limit, items.length) },
+        async () => {
+            while (i < items.length) {
+                const idx = i++;
+                results[idx] = await worker(items[idx], idx);
+            }
+        }
+    );
+    await Promise.all(runners);
+    return results;
+}
+
+async function readAllDurations({ concurrency = 3, root = document } = {}) {
+    const cards = collectDurationCards(root)
+        .filter(c => c.dataset.durationReaderAttached !== '1');
+    if (!cards.length) {
+        console.debug('ℹ️ لا بطاقات تحتاج قراءة');
+        return;
+    }
+    console.log(`🔎 قراءة ${cards.length} بطاقة...`);
+    await mapWithConcurrency(cards, concurrency, readDurationForCard);
+}
+
+/* ============================================================
+   [6] المراقب التلقائي للبطاقات الجديدة
+   ============================================================ */
+let _autoUpdateStarted = false;
+
+function autoUpdateDurations(root = document.body) {
+    if (_autoUpdateStarted) {
+        console.debug('ℹ️ autoUpdateDurations مُشغّل مسبقاً');
+        return;
+    }
+    _autoUpdateStarted = true;
+
+    readAllDurations({ root });
+
+    let pending = new Set();
+    let scheduled = false;
+
+    const flush = () => {
+        scheduled = false;
+        const cards = [...pending].filter(
+            c => c.isConnected && c.dataset.durationReaderAttached !== '1'
+        );
+        pending.clear();
+        if (!cards.length) return;
+        mapWithConcurrency(cards, 3, readDurationForCard);
+    };
+
+    const mo = new MutationObserver((muts) => {
+        for (const m of muts) {
+            for (const n of m.addedNodes) {
+                if (n.nodeType !== 1) continue;
+                if (n.matches?.('.video-card, .suggested-video')) pending.add(n);
+                n.querySelectorAll?.('.video-card, .suggested-video').forEach(c => pending.add(c));
+            }
+        }
+        if (!scheduled) {
+            scheduled = true;
+            setTimeout(flush, 300);
+        }
+    });
+
+    mo.observe(root, { childList: true, subtree: true });
+    return () => { mo.disconnect(); _autoUpdateStarted = false; };
+}
 /* ============================================================
    [1] استخراج YouTube ID من أي مدخل
    ============================================================ */
