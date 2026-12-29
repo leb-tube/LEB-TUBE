@@ -462,7 +462,7 @@ const syncCardDuration = () => {
     if (videoId) {
         updateVideoDuration(videoId, formatted);
     } else {
-        const durationEl = card.querySelector('.video-duration');
+        const durationEl = card.querySelector('.suggested-duration');
         if (durationEl) {
             durationEl.textContent = formatted;
         }
@@ -1607,7 +1607,7 @@ function createVideoCard(video) {
             <img class="thumb-img" src="${video.thumbnail || defaultThumb}" 
                  alt="${video.title || 'فيديو'}" 
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
-            <div class="suggested-duration">${video.duration || '--:--'}</div>
+            <div class=".suggested-duration">${video.duration || '--:--'}</div>
             <div class="video-play-overlay">
                 <button class="play-card-btn" onclick="event.stopPropagation(); playVideo('${video.id}')">
                     <i class="fas fa-play"></i>
@@ -1744,7 +1744,7 @@ function updateVideoDuration(videoId, formattedDuration) {
 
     // 1. تحديث كل عناصر المدة الخاصة بهذا الفيديو (الرئيسية والمقترحة) في نفس الوقت
     document.querySelectorAll(`[data-video-id="${videoId}"]`).forEach((card) => {
-        const durationEl = card.querySelector('.video-duration, .suggested-duration');
+        const durationEl = card.querySelector('.suggested-duration, ..suggested-duration');
         if (durationEl) {
             durationEl.textContent = formattedDuration;
         }
