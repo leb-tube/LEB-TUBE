@@ -1346,9 +1346,7 @@ if (video && video.userId) {
     }
 
 }
-   //*******************funk*****************//
- 
-//*************************************///
+   
 
  
  function getVideoEmbedUrl(video) {
@@ -1386,8 +1384,8 @@ if (video && video.userId) {
     return 'about:blank';
 }
         function updateVideoPlayerData(video) {
-            autoFillMissingDurations();
-            updateVideoDuration(videoId, formattedDuration);
+            
+             
             loadSuggestedVideos(video.id);
             loadComments(video.id);
 
@@ -1610,7 +1608,7 @@ function createVideoCard(video) {
             <img class="thumb-img" src="${video.thumbnail || defaultThumb}" 
                  alt="${video.title || 'فيديو'}" 
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
-            <div class="video-duration">${video.duration || '--:--/--:--'}</div>
+            <div class="suggested-duration">${video.duration || '--:--'}</div>
             <div class="video-play-overlay">
                 <button class="play-card-btn" onclick="event.stopPropagation(); playVideo('${video.id}')">
                     <i class="fas fa-play"></i>
@@ -1780,61 +1778,6 @@ function updateVideoDuration(videoId, formattedDuration) {
     console.log('✅ تم تحديث المدة:', id, formattedDuration);
 }
 
-
-function autoFillMissingDurations() {
-
-    document.querySelectorAll(
-        '.video-card, .suggested-video'
-    ).forEach(card => {
-
-        const durationEl = card.querySelector(
-            '.video-duration, .suggested-duration'
-        );
-
-        if (
-            !durationEl ||
-            durationEl.textContent.trim() !== '--:--'
-        ) return;
-
-        const cardId = String(card.getAttribute('data-video-id') || '');
-
-        if (!cardId) return;
-
-        const videoObj = Array.isArray(videos)
-            ? videos.find(v => String(v.id) === cardId)
-            : null;
-
-        if (!videoObj) return;
-
-        // إذا كانت المدة محفوظة بالفعل
-        if (videoObj.duration && videoObj.duration !== '--:--') {
-            durationEl.textContent = videoObj.duration;
-            return;
-        }
-
-        const url = videoObj.url || videoObj.videoUrl || '';
-
-        // Cloudinary فقط
-        if (!url.includes('cloudinary.com')) return;
-
-        const mp4Url = url.replace(
-            /\.(jpg|jpeg|png|webp|gif)$/i,
-            '.mp4'
-        );
-
-        fetchCloudinaryDuration(mp4Url, formatted => {
-
-            if (!formatted || formatted === '--:--' || formatted === '0:00') {
-                return;
-            }
-
-            updateVideoDuration(videoObj.id, formatted);
-
-        });
-    });
-}
-
-
 function stopAndRemovePreview(card) {
     if (!card) return;
     card.querySelectorAll('video.hover-preview-frame').forEach(v => {
@@ -1844,9 +1787,6 @@ function stopAndRemovePreview(card) {
     });
     card.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach(el => el.remove());
 }
-
-
-
 
 
         function showVideoActions(videoId) {
@@ -3829,7 +3769,7 @@ function createTrendingVideoCard(video, filterType, rank) {
             <img src="${video.thumbnail || defaultThumb}" 
                  alt="${video.title || 'فيديو'}"
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
-            <div class="video-duration">${video.duration || '--:--'}</div>
+            <div class="suggested-duration">${video.duration || '--:--'}</div>
         </div>
         <div class="video-info">
             <div class="channel-avatar" data-user-id="${video.userId || ''}">${channelAvatarHtml}</div>
@@ -4710,7 +4650,7 @@ function loadHistoryContent() {
                         <img src="${video.thumbnail || defaultThumb}" 
                              alt="${video.title || 'فيديو'}"
                              onerror="this.onerror=null; this.src='${defaultThumb}';">
-                        <div class="video-duration">${video.duration || '--:--'}</div>
+                        <div class="suggested-duration">${video.duration || '--:--'}</div>
                     </div>
                     <div class="video-info">
                         <div class="channel-avatar" data-user-id="${video.userId || ''}">${channelAvatarHtml}</div>
@@ -4830,7 +4770,7 @@ function loadWatchLaterContent() {
                         <img src="${video.thumbnail || defaultThumb}" 
                              alt="${video.title || 'فيديو'}"
                              onerror="this.onerror=null; this.src='${defaultThumb}';">
-                        <div class="video-duration">${video.duration || '--:--'}</div>
+                        <div class="suggested-duration">${video.duration || '--:--'}</div>
                         <button class="remove-watch-later-btn" onclick="event.stopPropagation(); toggleWatchLater('${video.id}')" title="إزالة من القائمة">
                             <i class="fas fa-times"></i>
                         </button>
