@@ -1741,42 +1741,37 @@ function createVideoCard(video) {
 })();
 
 function updateVideoDuration(videoId, formattedDuration) {
-    if (
-        !videoId ||
-        !formattedDuration ||
-        formattedDuration === '--:--' ||
-        formattedDuration === '0:00'
-    ) return;
+    if (!videoId || !formattedDuration || formattedDuration === '0:00') return;
 
-    const id = String(videoId);
-
-    // تحديث بيانات الفيديو
-    const videoObj = Array.isArray(videos)
-        ? videos.find(v => String(v.id) === id)
-        : null;
-
-    if (videoObj) {
-        videoObj.duration = formattedDuration;
-    }
-
-    // تحديث البطاقة العادية والمقترحة
-    document.querySelectorAll(
-        '.video-card[data-video-id], .suggested-video[data-video-id]'
-    ).forEach(card => {
-
-        if (String(card.dataset.videoId) !== id) return;
-
-        const durationEl = card.querySelector(
-            '.video-duration, .suggested-duration'
-        );
-
+    // 1. تحديث كل عناصر المدة الخاصة بهذا الفيديو (الرئيسية والمقترحة) في نفس الوقت
+    document.querySelectorAll(`[data-video-id="${videoId}"]`).forEach((card) => {
+        const durationEl = card.querySelector('.video-duration, .suggested-duration');
         if (durationEl) {
             durationEl.textContent = formattedDuration;
         }
     });
 
-    console.log('✅ تم تحديث المدة:', id, formattedDuration);
+    // 2. تحديث المدة في مصفوفة الفيديوهات المحلية في الذاكرة
+    const videoObj = window.allVideos?.find(v => v.id === videoId || v.videoId === videoId);
+    if (videoObj) {
+        videoObj.duration = formattedDuration;
+    }
+
+    // 3. الحفظ في Firebase فقط إذا لم يكن الفيديو من Cloudinary وكانت المدة غير محفوظة أو المستخدم هو المالك
+    if (videoObj?.platform === 'cloudinary') return;
+
+    const currentUser = firebase.auth().currentUser;
+    if (currentUser && videoObj) {
+        const isOwner = videoObj.ownerId === currentUser.uid || videoObj.userId === currentUser.uid;
+        const isPlaceholder = !videoObj.duration || ['--:--', '--:--/--:--', '0:00', '00:00', ''].includes(videoObj.duration);
+
+        if (isOwner || isPlaceholder) {
+            firebase.database().ref(`videos/${videoId}/duration`).set(formattedDuration)
+                .catch(() => {});
+        }
+    }
 }
+
 
 function stopAndRemovePreview(card) {
     if (!card) return;
