@@ -585,7 +585,105 @@ function formatYTCardDuration(seconds) {
   window.saveCurrentPreviewProgress = saveCurrentPreviewProgress;
   window.buildPreviewHtml = buildPreviewHtml;
 })();
+const _durationCache = new Map();
 
+function getCachedDuration(videoId) {
+  if (_durationCache.has(videoId)) return _durationCache.get(videoId);
+  try {
+    const all = JSON.parse(localStorage.getItem('ytDurations') || '{}');
+    if (all[videoId]) {
+      _durationCache.set(videoId, all[videoId]);
+      return all[videoId];
+    }
+  } catch (_) {}
+  return null;
+}
+
+function setCachedDuration(videoId, formatted) {
+  _durationCache.set(videoId, formatted);
+  try {
+    const all = JSON.parse(localStorage.getItem('ytDurations') || '{}');
+    all[videoId] = formatted;
+    localStorage.setItem('ytDurations', JSON.stringify(all));
+  } catch (_) {}
+}
+
+function hydrateFromCache(root = document) {
+  root.querySelectorAll('.suggested-video').forEach(card => {
+    const id = getYoutubeIdFromCard(card);
+    if (!id) return;
+    const cached = getCachedDuration(id);
+    if (cached) {
+      setCardDuration(card, cached);
+      card.dataset.durationReaderAttached = '1';
+    }
+  });
+}
+function collectCards(root = document) {
+  return [...root.querySelectorAll('.suggested-video')]
+    .filter(c => getYoutubeIdFromCard(c));
+}
+
+async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let i = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) {
+      const idx = i++;
+      results[idx] = await worker(items[idx], idx);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
+async function readAllDurations({ concurrency = 3, root = document } = {}) {
+  hydrateFromCache(root);
+  const cards = collectCards(root).filter(
+    c => c.dataset.durationReaderAttached !== '1'
+  );
+  if (!cards.length) return;
+  console.log(`🔎 قراءة ${cards.length} بطاقة...`);
+  await mapWithConcurrency(cards, concurrency, readDurationForCard);
+}
+function autoUpdateDurations(root = document.body) {
+  readAllDurations({ root });
+
+  let pending = new Set();
+  let scheduled = false;
+
+  const flush = () => {
+    scheduled = false;
+    const cards = [...pending].filter(
+      c => c.isConnected && c.dataset.durationReaderAttached !== '1'
+    );
+    pending.clear();
+    if (!cards.length) return;
+
+    hydrateFromCache(root);
+    const stillNeed = cards.filter(c => c.dataset.durationReaderAttached !== '1');
+    if (stillNeed.length) {
+      mapWithConcurrency(stillNeed, 3, readDurationForCard);
+    }
+  };
+
+  const mo = new MutationObserver((muts) => {
+    for (const m of muts) {
+      for (const node of m.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.matches?.('.suggested-video')) pending.add(node);
+        node.querySelectorAll?.('.suggested-video').forEach(c => pending.add(c));
+      }
+    }
+    if (!scheduled) {
+      scheduled = true;
+      setTimeout(flush, 300);
+    }
+  });
+
+  mo.observe(root, { childList: true, subtree: true });
+  return () => mo.disconnect();
+}
 
  
        function loadSuggestedVideos(currentVideoId) {
@@ -647,6 +745,7 @@ function formatYTCardDuration(seconds) {
     });
 }
 
+document.addEventListener('DOMContentLoaded', () => autoUpdateDurations());
 
 
 
