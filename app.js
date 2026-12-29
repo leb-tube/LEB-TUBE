@@ -1740,38 +1740,26 @@ function createVideoCard(video) {
 
 })();
 
-function updateVideoDuration(videoId, formattedDuration) {
-    if (!videoId || !formattedDuration || formattedDuration === '0:00') return;
+function updateVideoDuration(videoId, formatted) {
+    if (!formatted || formatted === '--:--') return;
 
-    // 1. تحديث كل عناصر المدة الخاصة بهذا الفيديو (الرئيسية والمقترحة) في نفس الوقت
-    document.querySelectorAll(`[data-video-id="${videoId}"]`).forEach((card) => {
-        const durationEl = card.querySelector('.suggested-duration, ..suggested-duration');
+    const video = videos.find(v => String(v.id) === String(videoId));
+    if (!video) return;
+
+    // حفظ المدة في بيانات الفيديو
+    suggested-duration = formatted;
+
+    // تحديث البطاقة العادية فقط
+    document.querySelectorAll('.video-card').forEach(videoCard => {
+        if (videoCard.getAttribute('data-video-id') !== String(videoId)) return;
+
+        const durationEl = videoCard.querySelector('.suggested-duration');
+
         if (durationEl) {
-            durationEl.textContent = formattedDuration;
+            durationEl.textContent = formatted;
         }
     });
-
-    // 2. تحديث المدة في مصفوفة الفيديوهات المحلية في الذاكرة
-    const videoObj = window.allVideos?.find(v => v.id === videoId || v.videoId === videoId);
-    if (videoObj) {
-        videoObj.duration = formattedDuration;
-    }
-
-    // 3. الحفظ في Firebase فقط إذا لم يكن الفيديو من Cloudinary وكانت المدة غير محفوظة أو المستخدم هو المالك
-    if (videoObj?.platform === 'cloudinary') return;
-
-    const currentUser = firebase.auth().currentUser;
-    if (currentUser && videoObj) {
-        const isOwner = videoObj.ownerId === currentUser.uid || videoObj.userId === currentUser.uid;
-        const isPlaceholder = !videoObj.duration || ['--:--', '--:--/--:--', '0:00', '00:00', ''].includes(videoObj.duration);
-
-        if (isOwner || isPlaceholder) {
-            firebase.database().ref(`videos/${videoId}/duration`).set(formattedDuration)
-                .catch(() => {});
-        }
-    }
 }
-
 
 function stopAndRemovePreview(card) {
     if (!card) return;
@@ -3764,6 +3752,8 @@ function createTrendingVideoCard(video, filterType, rank) {
             <img src="${video.thumbnail || defaultThumb}" 
                  alt="${video.title || 'فيديو'}"
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
+                <div class="suggested-duration">${video.duration || '--:--'}</div>
+
         </div>
         <div class="video-info">
             <div class="channel-avatar" data-user-id="${video.userId || ''}">${channelAvatarHtml}</div>
@@ -4644,6 +4634,7 @@ function loadHistoryContent() {
                         <img src="${video.thumbnail || defaultThumb}" 
                              alt="${video.title || 'فيديو'}"
                              onerror="this.onerror=null; this.src='${defaultThumb}';">
+                             <div class="suggested-duration">${video.duration || '--:--'}</div>
                     </div>
                     <div class="video-info">
                         <div class="channel-avatar" data-user-id="${video.userId || ''}">${channelAvatarHtml}</div>
