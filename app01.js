@@ -3953,105 +3953,192 @@ window.addEventListener('load', () => {
             if (!currentUser) return false;
             return currentUser.uid === comment.userId || isAdmin(userRoles);
         }
-async function toggleLike() {
-    if (!currentUser) { showGlobalMessage('يجب تسجيل الدخول للإعجاب', 'error'); return; }
+ async function toggleLike() {
+    if (!currentUser) {
+        showGlobalMessage('يجب تسجيل الدخول للإعجاب', 'error');
+        return;
+    }
     if (!currentPlayingVideo) return;
 
     const videoId = currentPlayingVideo.id;
     const videoRef = database.ref('videos/' + videoId);
     const userLikedRef = database.ref('users/' + currentUser.uid + '/likedVideos');
 
-    const isLiked = userLikedVideos.includes(videoId);
     const likeBtn = document.getElementById('likeBtn');
     const likeCountEl = document.getElementById('likeCount');
+    const dislikeBtn = document.getElementById('dislikeBtn');
+    const dislikeCountEl = document.getElementById('dislikeCount');
 
-    if (isLiked) {
-        // إلغاء الإعجاب
-        await videoRef.transaction(v => {
-            if (v) v.likes = Math.max(0, (v.likes || 0) - 1);
-            return v;
-        });
-        await userLikedRef.transaction(list => {
-            if (Array.isArray(list)) {
-                const i = list.indexOf(videoId);
-                if (i > -1) list.splice(i, 1);
-            }
-            return list || [];
-        });
-        const i = userLikedVideos.indexOf(videoId);
-        if (i > -1) userLikedVideos.splice(i, 1);
-        likeBtn.classList.remove('active');
-        likeBtn.querySelector('i').className = 'far fa-thumbs-up';
-    } else {
-        // إعجاب
-        await videoRef.transaction(v => {
-            if (v) v.likes = (v.likes || 0) + 1;
-            return v;
-        });
-        await userLikedRef.transaction(list => {
-            if (!Array.isArray(list)) list = [];
-            if (!list.includes(videoId)) list.push(videoId);
-            return list;
-        });
-        if (!userLikedVideos.includes(videoId)) userLikedVideos.push(videoId);
-        likeBtn.classList.add('active');
-        likeBtn.querySelector('i').className = 'fas fa-thumbs-up';
-
-        // إشعار لصاحب الفيديو
-        if (currentPlayingVideo.userId && currentPlayingVideo.userId !== currentUser.uid) {
-            sendNotification(currentPlayingVideo.userId, 'like',
-                `${currentUser.displayName} أعجب بفيديو "${currentPlayingVideo.title}"`,
-                videoId);
-        }
-    }
-
-    // تحديث العداد محلياً
-    const fresh = videos.find(v => v.id === videoId);
-    if (fresh) {
-        const currentLikes = (fresh.likes || 0);
-        likeCountEl.textContent = currentLikes;
-        // بما أن transaction عدّلها، نحدّث مرة أخرى من قاعدة البيانات
+    try {
+        // جلب الحالة الفعلية الحالية من قاعدة البيانات مباشرة لتجنب التضارب
         const snap = await videoRef.once('value');
-        const newLikes = snap.val()?.likes || 0;
-        likeCountEl.textContent = newLikes;
-        fresh.likes = newLikes;
-        if (currentPlayingVideo.id === videoId) currentPlayingVideo.likes = newLikes;
+        const videoData = snap.val() || {};
+        const currentLikes = Number(videoData.likes) || 0;
+        const currentDislikes = Number(videoData.dislikes) || 0;
+        const dislikesBy = videoData.dislikesBy || {};
+
+        const isLiked = userLikedVideos.includes(videoId);
+        const isDisliked = !!dislikesBy[currentUser.uid];
+
+        let newLikes = currentLikes;
+        let newDislikes = currentDislikes;
+        const updates = {};
+
+        if (isLiked) {
+            // 1. إلغاء الإعجاب
+            newLikes = Math.max(0, currentLikes - 1);
+            updates.likes = newLikes;
+
+            const updatedList = userLikedVideos.filter(id => id !== videoId);
+            await userLikedRef.set(updatedList);
+            userLikedVideos = updatedList;
+
+            if (likeBtn) {
+                likeBtn.classList.remove('active');
+                const icon = likeBtn.querySelector('i');
+                if (icon) icon.className = 'far fa-thumbs-up';
+            }
+        } else {
+            // 2. إضافة إعجاب
+            newLikes = currentLikes + 1;
+            updates.likes = newLikes;
+
+            // إذا كان المستخدم ضاغطاً على ديسلايك سابقاً، نلغي الديسلايك تلقائياً
+            if (isDisliked) {
+                newDislikes = Math.max(0, currentDislikes - 1);
+                updates.dislikes = newDislikes;
+                updates[`dislikesBy/${currentUser.uid}`] = null;
+
+                if (dislikeBtn) {
+                    dislikeBtn.classList.remove('active');
+                    const dIcon = dislikeBtn.querySelector('i');
+                    if (dIcon) dIcon.className = 'far fa-thumbs-down';
+                }
+                if (dislikeCountEl) dislikeCountEl.textContent = newDislikes;
+            }
+
+            const updatedList = [...new Set([...userLikedVideos, videoId])];
+            await userLikedRef.set(updatedList);
+            userLikedVideos = updatedList;
+
+            if (likeBtn) {
+                likeBtn.classList.add('active');
+                const icon = likeBtn.querySelector('i');
+                if (icon) icon.className = 'fas fa-thumbs-up';
+            }
+
+            // إرسال إشعار لصاحب الفيديو
+            if (currentPlayingVideo.userId && currentPlayingVideo.userId !== currentUser.uid) {
+                sendNotification(
+                    currentPlayingVideo.userId,
+                    'like',
+                    `${currentUser.displayName || 'مستخدم'} أعجب بفيديو "${currentPlayingVideo.title}"`,
+                    videoId
+                );
+            }
+        }
+
+        // تحديث قاعدة البيانات مباشرة عبر update بدلاً من transaction
+        await videoRef.update(updates);
+
+        // تحديث العداد في الواجهة والمتغيرات المحلية
+        if (likeCountEl) likeCountEl.textContent = newLikes;
+        currentPlayingVideo.likes = newLikes;
+        if (updates.dislikes !== undefined) currentPlayingVideo.dislikes = newDislikes;
+
+        const fresh = videos.find(v => v.id === videoId);
+        if (fresh) {
+            fresh.likes = newLikes;
+            if (updates.dislikes !== undefined) fresh.dislikes = newDislikes;
+        }
+    } catch (error) {
+        console.error('❌ خطأ في تحديث الإعجاب:', error);
+        showGlobalMessage('تعذر تحديث الإعجاب، تحقق من صلاحيات قاعدة البيانات', 'error');
     }
 }
 
 async function toggleDislike() {
-    if (!currentUser) { showGlobalMessage('يجب تسجيل الدخول', 'error'); return; }
+    if (!currentUser) {
+        showGlobalMessage('يجب تسجيل الدخول', 'error');
+        return;
+    }
     if (!currentPlayingVideo) return;
 
     const videoId = currentPlayingVideo.id;
     const videoRef = database.ref('videos/' + videoId);
+    const userLikedRef = database.ref('users/' + currentUser.uid + '/likedVideos');
+
     const dislikeBtn = document.getElementById('dislikeBtn');
     const dislikeCountEl = document.getElementById('dislikeCount');
+    const likeBtn = document.getElementById('likeBtn');
+    const likeCountEl = document.getElementById('likeCount');
 
-    const snap = await videoRef.once('value');
-    const video = snap.val() || {};
-    const dislikesBy = video.dislikesBy || {};
-    const alreadyDisliked = !!dislikesBy[currentUser.uid];
+    try {
+        const snap = await videoRef.once('value');
+        const videoData = snap.val() || {};
+        const currentDislikes = Number(videoData.dislikes) || 0;
+        const currentLikes = Number(videoData.likes) || 0;
+        const dislikesBy = videoData.dislikesBy || {};
 
-    await videoRef.transaction(v => {
-        if (!v) return v;
-        v.dislikesBy = v.dislikesBy || {};
+        const alreadyDisliked = !!dislikesBy[currentUser.uid];
+        const isLiked = userLikedVideos.includes(videoId);
+
+        let newDislikes = currentDislikes;
+        let newLikes = currentLikes;
+        const updates = {};
+
         if (alreadyDisliked) {
-            delete v.dislikesBy[currentUser.uid];
-            v.dislikes = Math.max(0, (v.dislikes || 0) - 1);
+            // إلغاء عدم الإعجاب
+            newDislikes = Math.max(0, currentDislikes - 1);
+            updates.dislikes = newDislikes;
+            updates[`dislikesBy/${currentUser.uid}`] = null;
         } else {
-            v.dislikesBy[currentUser.uid] = true;
-            v.dislikes = (v.dislikes || 0) + 1;
-        }
-        return v;
-    });
+            // إضافة عدم إعجاب
+            newDislikes = currentDislikes + 1;
+            updates.dislikes = newDislikes;
+            updates[`dislikesBy/${currentUser.uid}`] = true;
 
-    const newSnap = await videoRef.once('value');
-    const newDislikes = newSnap.val()?.dislikes || 0;
-    dislikeCountEl.textContent = newDislikes;
-    dislikeBtn.classList.toggle('active', !alreadyDisliked);
-    dislikeBtn.querySelector('i').className = alreadyDisliked ? 'far fa-thumbs-down' : 'fas fa-thumbs-down';
+            // إذا كان المستخدم معجباً بالفيديو سابقاً، نلغي اللايك تلقائياً
+            if (isLiked) {
+                newLikes = Math.max(0, currentLikes - 1);
+                updates.likes = newLikes;
+
+                const updatedList = userLikedVideos.filter(id => id !== videoId);
+                await userLikedRef.set(updatedList);
+                userLikedVideos = updatedList;
+
+                if (likeBtn) {
+                    likeBtn.classList.remove('active');
+                    const lIcon = likeBtn.querySelector('i');
+                    if (lIcon) lIcon.className = 'far fa-thumbs-up';
+                }
+                if (likeCountEl) likeCountEl.textContent = newLikes;
+            }
+        }
+
+        await videoRef.update(updates);
+
+        if (dislikeCountEl) dislikeCountEl.textContent = newDislikes;
+        if (dislikeBtn) {
+            dislikeBtn.classList.toggle('active', !alreadyDisliked);
+            const icon = dislikeBtn.querySelector('i');
+            if (icon) icon.className = alreadyDisliked ? 'far fa-thumbs-down' : 'fas fa-thumbs-down';
+        }
+
+        currentPlayingVideo.dislikes = newDislikes;
+        if (updates.likes !== undefined) currentPlayingVideo.likes = newLikes;
+
+        const fresh = videos.find(v => v.id === videoId);
+        if (fresh) {
+            fresh.dislikes = newDislikes;
+            if (updates.likes !== undefined) fresh.likes = newLikes;
+        }
+    } catch (error) {
+        console.error('❌ خطأ في تحديث عدم الإعجاب:', error);
+        showGlobalMessage('تعذر تحديث التفاعل', 'error');
+    }
 }
+
 
 // 2. للهاتف والتابلت (تشغيل البطاقة الظاهرة في منتصف الشاشة أثناء التمرير)
 let mobileScrollTimer = null;
