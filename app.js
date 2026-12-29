@@ -37,6 +37,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             setupRealtimeListeners();
 
             loadVideos();
+          if (typeof autoUpdateDurations === 'function') autoUpdateDurations();
 
             setTimeout(() => {
                 if (isAdmin()) {
