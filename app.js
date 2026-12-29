@@ -1301,7 +1301,7 @@ if (video && video.userId) {
             });
         }
     }
-readYouTubeFrameDuration(frame, videoId);
+
     loadSuggestedVideos(video.id);
     loadComments(video.id);
 
