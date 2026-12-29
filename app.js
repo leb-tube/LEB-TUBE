@@ -1257,36 +1257,72 @@ if (video && video.userId) {
     }
 
     // التبديل بين مشغل كلاوديناري (video) ومشغل يوتيوب (iframe)
-    const isCloudinary = video.platform === 'cloudinary' || (video.url && video.url.includes('cloudinary.com'));
+  
+const isCloudinary =
+    video.platform === 'cloudinary' ||
+    (video.url && video.url.includes('cloudinary.com'));
 
-    if (isCloudinary && cloudinaryPlayer) {
-        // إيقاف يوتيوب تماماً
+if (isCloudinary) {
+
+    // إيقاف YouTube دون تدمير المشغل
+    window.mainYTMode = 'cloudinary';
+    window.mainYTCurrentRequest = null;
+
+    stopMainYouTubeDurationPolling();
+
+    if (window.mainYTPlayerReady && window.mainYTPlayer) {
+        try {
+            window.mainYTPlayer.pauseVideo();
+        } catch (error) {}
+    } else if (!window.mainYTPlayerInitializing) {
         videoIframe.src = 'about:blank';
-        videoIframe.style.display = 'none';
+    }
 
-        // تشغيل كلاوديناري مع إمكانية الكتم والتحكم الكامل
+    videoIframe.style.display = 'none';
+
+    if (cloudinaryPlayer) {
         cloudinaryPlayer.style.display = 'block';
         cloudinaryPlayer.src = video.url;
         cloudinaryPlayer.muted = false;
-        cloudinaryPlayer.onloadeddata = () => videoIframeContainer.classList.remove('loading');
-        cloudinaryPlayer.onerror = () => videoIframeContainer.classList.remove('loading');
-        cloudinaryPlayer.play().catch(() => {});
-    } else {
-        // إيقاف كلاوديناري تماماً
-        if (cloudinaryPlayer) {
-            cloudinaryPlayer.pause();
-            cloudinaryPlayer.muted = true;
-            cloudinaryPlayer.src = '';
-            cloudinaryPlayer.style.display = 'none';
-        }
 
-        // تشغيل يوتيوب
-        videoIframe.style.display = 'block';
-        videoIframe.src = getVideoEmbedUrl(video) || 'about:blank';
-        videoIframe.onload = () => videoIframeContainer.classList.remove('loading');
-        videoIframe.onerror = () => videoIframeContainer.classList.remove('loading');
+        cloudinaryPlayer.onloadedmetadata = () => {
+            videoIframeContainer.classList.remove('loading');
+
+            const formatted = formatDuration(
+                cloudinaryPlayer.duration
+            );
+
+            if (formatted !== '--:--') {
+                updateVideoDuration(video.id, formatted);
+            }
+        };
+
+        cloudinaryPlayer.onerror = () => {
+            videoIframeContainer.classList.remove('loading');
+        };
+
+        cloudinaryPlayer.play().catch(() => {});
     }
 
+} else {
+
+    // إيقاف Cloudinary
+    if (cloudinaryPlayer) {
+        cloudinaryPlayer.pause();
+        cloudinaryPlayer.muted = true;
+        cloudinaryPlayer.style.display = 'none';
+        cloudinaryPlayer.src = '';
+    }
+
+    // استخدام مشغل YouTube الكبير الموجود
+    videoIframe.style.display = 'block';
+
+    playMainYouTubeVideo(
+        video,
+        videoIframe,
+        videoIframeContainer
+    );
+}
 
     // تحديث المشاهدات وتسجيل السجل
     if (video.id) {
@@ -1345,7 +1381,280 @@ if (video && video.userId) {
     }
 
 }
-   
+   //*******************funk*****************//
+
+/* مشغل YouTube الكبير */
+window.mainYTPlayer = window.mainYTPlayer || null;
+window.mainYTPlayerReady = window.mainYTPlayerReady || false;
+window.mainYTPlayerInitializing = false;
+window.mainYTMode = null;
+window.mainYTCurrentRequest = null;
+window.mainYTInitialId = null;
+window.mainYTDurationTimer = null;
+
+
+// استخراج معرف YouTube
+function getMainYouTubeId(video) {
+    const directId = String(video.videoId || '').trim();
+
+    if (/^[a-zA-Z0-9_-]{11}$/.test(directId)) {
+        return directId;
+    }
+
+    const url = video.url || video.videoUrl || '';
+
+    if (typeof extractYouTubeId === 'function') {
+        const id = extractYouTubeId(url);
+        if (id) return id;
+    }
+
+    const match = String(url).match(
+        /(?:youtu\.be\/|youtube\.com\/(?:embed\/|shorts\/|watch\?.*?v=))([a-zA-Z0-9_-]{11})/
+    );
+
+    return match ? match[1] : null;
+}
+
+
+// إضافة معلمات API إلى رابط المشغل
+function prepareMainYouTubeUrl(url) {
+    const parsed = new URL(url, location.href);
+
+    parsed.searchParams.set('enablejsapi', '1');
+    parsed.searchParams.set('origin', location.origin);
+
+    return parsed.toString();
+}
+
+
+// إيقاف مراقبة المدة السابقة
+function stopMainYouTubeDurationPolling() {
+    if (window.mainYTDurationTimer) {
+        clearInterval(window.mainYTDurationTimer);
+        window.mainYTDurationTimer = null;
+    }
+}
+
+
+// قراءة المدة من المشغل الكبير
+function startMainYouTubeDurationPolling(player) {
+    stopMainYouTubeDurationPolling();
+
+    const request = window.mainYTCurrentRequest;
+
+    if (!request || !player) return;
+
+    let attempts = 0;
+
+    window.mainYTDurationTimer = setInterval(() => {
+
+        const current = window.mainYTCurrentRequest;
+
+        // التأكد من أن المشغل ما زال يعرض الفيديو المطلوب
+        if (
+            window.mainYTMode !== 'youtube' ||
+            !current ||
+            current.recordId !== request.recordId ||
+            current.youtubeId !== request.youtubeId
+        ) {
+            stopMainYouTubeDurationPolling();
+            return;
+        }
+
+        try {
+            const videoData = player.getVideoData();
+            const loadedId = videoData?.video_id;
+            const seconds = player.getDuration();
+
+            // لا نعتمد مدة الفيديو السابق
+            if (
+                loadedId === request.youtubeId &&
+                Number.isFinite(seconds) &&
+                seconds > 0
+            ) {
+                const formatted = formatYTCardDuration(seconds);
+
+                updateVideoDuration(request.recordId, formatted);
+
+                console.log(
+                    '✅ مدة YouTube المستخرجة:',
+                    request.recordId,
+                    formatted
+                );
+
+                stopMainYouTubeDurationPolling();
+                return;
+            }
+
+        } catch (error) {
+            // المشغل لم يجهز بياناته بعد
+        }
+
+        attempts++;
+
+        if (attempts >= 60) {
+            console.warn(
+                'لم يتم الحصول على مدة الفيديو:',
+                request.youtubeId
+            );
+
+            stopMainYouTubeDurationPolling();
+        }
+
+    }, 500);
+}
+
+
+// تشغيل YouTube على المشغل الكبير نفسه
+async function playMainYouTubeVideo(video, iframe, container) {
+
+    const youtubeId = getMainYouTubeId(video);
+
+    if (!youtubeId) {
+        console.warn('رابط YouTube غير صالح:', video.url);
+        return;
+    }
+
+    window.mainYTMode = 'youtube';
+
+    window.mainYTCurrentRequest = {
+        recordId: String(video.id),
+        youtubeId: youtubeId
+    };
+
+    container.classList.add('loading');
+
+    // إذا كان المشغل جاهزاً، لا نعيد إنشاء iframe
+    if (window.mainYTPlayerReady && window.mainYTPlayer) {
+
+        try {
+            window.mainYTPlayer.loadVideoById(youtubeId);
+
+            startMainYouTubeDurationPolling(
+                window.mainYTPlayer
+            );
+
+        } catch (error) {
+            console.error('خطأ في تشغيل YouTube:', error);
+        }
+
+        return;
+    }
+
+    // إذا كان المشغل قيد التهيئة، ننتظر اكتماله
+    if (window.mainYTPlayerInitializing) {
+        return;
+    }
+
+    window.mainYTPlayerInitializing = true;
+    window.mainYTInitialId = youtubeId;
+
+    iframe.onload = async () => {
+
+        iframe.onload = null;
+
+        try {
+            await ensureYTDurationAPI();
+
+            if (!iframe.isConnected) {
+                throw new Error('إطار الفيديو لم يعد موجوداً');
+            }
+
+            new YT.Player(iframe, {
+
+                events: {
+
+                    onReady: event => {
+
+                        window.mainYTPlayer = event.target;
+                        window.mainYTPlayerReady = true;
+                        window.mainYTPlayerInitializing = false;
+
+                        const current = window.mainYTCurrentRequest;
+
+                        if (
+                            window.mainYTMode !== 'youtube' ||
+                            !current
+                        ) {
+                            event.target.pauseVideo();
+                            container.classList.remove('loading');
+                            return;
+                        }
+
+                        // إذا اختار المستخدم فيديو آخر أثناء التهيئة
+                        if (current.youtubeId !== window.mainYTInitialId) {
+                            event.target.loadVideoById(
+                                current.youtubeId
+                            );
+                        }
+
+                        container.classList.remove('loading');
+
+                        startMainYouTubeDurationPolling(
+                            event.target
+                        );
+                    },
+
+                    onStateChange: event => {
+
+                        if (
+                            event.data === YT.PlayerState.PLAYING
+                        ) {
+                            container.classList.remove('loading');
+
+                            startMainYouTubeDurationPolling(
+                                event.target
+                            );
+                        }
+
+                        if (
+                            event.data === YT.PlayerState.BUFFERING
+                        ) {
+                            container.classList.add('loading');
+                        }
+
+                        if (
+                            event.data === YT.PlayerState.ENDED ||
+                            event.data === YT.PlayerState.PAUSED
+                        ) {
+                            container.classList.remove('loading');
+                        }
+                    },
+
+                    onError: event => {
+                        container.classList.remove('loading');
+
+                        console.warn(
+                            'خطأ YouTube:',
+                            event.data
+                        );
+                    }
+                }
+            });
+
+        } catch (error) {
+
+            window.mainYTPlayerInitializing = false;
+            container.classList.remove('loading');
+
+            console.error(
+                'تعذر ربط YouTube API:',
+                error
+            );
+        }
+    };
+
+    iframe.onerror = () => {
+        window.mainYTPlayerInitializing = false;
+        container.classList.remove('loading');
+    };
+
+    iframe.src = prepareMainYouTubeUrl(
+        getVideoEmbedUrl(video)
+    );
+}
+
+//*************************************///
 
  
  function getVideoEmbedUrl(video) {
