@@ -37,7 +37,11 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             setupRealtimeListeners();
 
             loadVideos();
-           
+                  loadVideos().then?.(() => {
+    if (typeof autoUpdateDurations === 'function') autoUpdateDurations();
+}) || setTimeout(() => {
+    if (typeof autoUpdateDurations === 'function') autoUpdateDurations();
+}, 1500);
 
             setTimeout(() => {
                 if (isAdmin()) {
@@ -47,11 +51,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             }, 1000);
             
             console.log('✅ تم تهيئة التطبيق بنجاح');
-          loadVideos().then?.(() => {
-    if (typeof autoUpdateDurations === 'function') autoUpdateDurations();
-}) || setTimeout(() => {
-    if (typeof autoUpdateDurations === 'function') autoUpdateDurations();
-}, 1500);
+   
         }
 
         function toggleVideoSource() {
@@ -772,45 +772,57 @@ async function readAllDurations({ concurrency = 3, root = document } = {}) {
    [6] المراقب التلقائي للبطاقات الجديدة
    ============================================================ */
 let _autoUpdateStarted = false;
+let _autoUpdateRoot = null;
 
 function autoUpdateDurations(root = document.body) {
-    if (_autoUpdateStarted) {
-        console.debug('ℹ️ autoUpdateDurations مُشغّل مسبقاً');
-        return;
-    }
-    _autoUpdateStarted = true;
+    _autoUpdateRoot = root;
 
-    readAllDurations({ root });
+    if (!_autoUpdateStarted) {
+        _autoUpdateStarted = true;
 
-    let pending = new Set();
-    let scheduled = false;
+        // شغّل القراءة فوراً
+        readAllDurations({ root });
 
-    const flush = () => {
-        scheduled = false;
-        const cards = [...pending].filter(
-            c => c.isConnected && c.dataset.durationReaderAttached !== '1'
-        );
-        pending.clear();
-        if (!cards.length) return;
-        mapWithConcurrency(cards, 3, readDurationForCard);
-    };
+        // راقب الإضافات الجديدة
+        let pending = new Set();
+        let scheduled = false;
 
-    const mo = new MutationObserver((muts) => {
-        for (const m of muts) {
-            for (const n of m.addedNodes) {
-                if (n.nodeType !== 1) continue;
-                if (n.matches?.('.video-card, .suggested-video')) pending.add(n);
-                n.querySelectorAll?.('.video-card, .suggested-video').forEach(c => pending.add(c));
+        const flush = () => {
+            scheduled = false;
+            const cards = [...pending].filter(
+                c => c.isConnected && c.dataset.durationReaderAttached !== '1'
+            );
+            pending.clear();
+            if (!cards.length) return;
+            mapWithConcurrency(cards, 3, readDurationForCard);
+        };
+
+        const mo = new MutationObserver((muts) => {
+            for (const m of muts) {
+                for (const n of m.addedNodes) {
+                    if (n.nodeType !== 1) continue;
+                    if (n.matches?.('.video-card, .suggested-video')) pending.add(n);
+                    n.querySelectorAll?.('.video-card, .suggested-video')
+                        .forEach(c => pending.add(c));
+                }
             }
-        }
-        if (!scheduled) {
-            scheduled = true;
-            setTimeout(flush, 300);
-        }
-    });
+            if (!scheduled) {
+                scheduled = true;
+                setTimeout(flush, 300);
+            }
+        });
 
-    mo.observe(root, { childList: true, subtree: true });
-    return () => { mo.disconnect(); _autoUpdateStarted = false; };
+        mo.observe(root, { childList: true, subtree: true });
+    } else {
+        // مُشغّل مسبقاً — لكن ربما هناك بطاقات جديدة لم تُقرأ
+        // شغّل مسحاً سريعاً
+        const stuck = collectDurationCards(root)
+            .filter(c => c.dataset.durationReaderAttached !== '1');
+        if (stuck.length) {
+            console.debug('🔄 إعادة مسح:', stuck.length, 'بطاقة');
+            mapWithConcurrency(stuck, 3, readDurationForCard);
+        }
+    }
 }
 /* ============================================================
    [1] استخراج YouTube ID من أي مدخل
