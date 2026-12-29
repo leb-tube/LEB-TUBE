@@ -1508,9 +1508,20 @@ body:has(.sidebar:not(.collapsed)) .page {
 }
 
 .video-duration,
-.suggested-duration,
-.video-actions-menu {
-    z-index: 6 !important;
+.suggested-duration {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    background: rgba(0, 0, 0, 0.8);
+    color: #fff;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    pointer-events: none;
+    z-index: 2;
+    font-variant-numeric: tabular-nums;
 }
 
  .preview-mute-btn {
