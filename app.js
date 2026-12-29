@@ -4944,4 +4944,215 @@ function getChannelAvatarUrl(sub, channelId, activeUser) {
         isMyChannel ? activeUser.avatar : ''
     );
 }
+//**************//
+
+
+// حالة مشغل YouTube الكبير
+window.mainYTPlayer = null;
+window.mainYTPlayerReady = false;
+window.mainYTPlayerInitializing = false;
+window.mainYTCurrentVideoId = null;
+window.mainYTPendingVideoId = null;
+window.mainYTDurationTimer = null;
+
+
+// استخراج معرف YouTube
+function getMainYouTubeId(video) {
+    const directId = String(video.videoId || '').trim();
+
+    if (/^[a-zA-Z0-9_-]{11}$/.test(directId)) {
+        return directId;
+    }
+
+    const url = video.url || video.videoUrl || '';
+
+    if (typeof extractYouTubeId === 'function') {
+        return extractYouTubeId(url);
+    }
+
+    const match = String(url).match(
+        /(?:youtu\.be\/|youtube\.com\/(?:embed\/|shorts\/|watch\?.*?v=))([a-zA-Z0-9_-]{11})/
+    );
+
+    return match ? match[1] : null;
+}
+
+
+// تجهيز رابط المشغل لدعم API
+function prepareMainYouTubeUrl(url) {
+    try {
+        const parsed = new URL(url, location.href);
+
+        parsed.searchParams.set('enablejsapi', '1');
+        parsed.searchParams.set('origin', location.origin);
+
+        return parsed.toString();
+    } catch (error) {
+        return url;
+    }
+}
+
+
+// قراءة المدة من المشغل الكبير
+function readMainYouTubeDuration(videoId, player) {
+    clearInterval(window.mainYTDurationTimer);
+
+    const targetId = String(videoId);
+    let attempts = 0;
+
+    window.mainYTDurationTimer = setInterval(() => {
+
+        if (String(window.mainYTCurrentVideoId) !== targetId) {
+            clearInterval(window.mainYTDurationTimer);
+            return;
+        }
+
+        let seconds = 0;
+
+        try {
+            seconds = player.getDuration();
+        } catch (error) {}
+
+        if (seconds > 0) {
+            clearInterval(window.mainYTDurationTimer);
+
+            const formatted = formatYTCardDuration(seconds);
+
+            const video = videos.find(v =>
+                String(v.id) === targetId
+            );
+
+            if (video) {
+                video.duration = formatted;
+            }
+
+            updateVideoDuration(targetId, formatted);
+
+            // تحديث البطاقة المقترحة أيضاً
+            document.querySelectorAll(
+                '.video-card, .suggested-video'
+            ).forEach(card => {
+
+                if (String(card.dataset.videoId) !== targetId) return;
+
+                const durationEl = card.querySelector(
+                    '.video-duration, .suggested-duration'
+                );
+
+                if (durationEl) {
+                    durationEl.textContent = formatted;
+                }
+            });
+
+            console.log(
+                '✅ مدة الفيديو من المشغل الكبير:',
+                formatted
+            );
+
+            return;
+        }
+
+        attempts++;
+
+        if (attempts >= 60) {
+            clearInterval(window.mainYTDurationTimer);
+            console.warn('تعذر قراءة مدة الفيديو:', targetId);
+        }
+
+    }, 500);
+}
+
+
+// ربط API بالمشغل الكبير مرة واحدة
+async function connectMainYouTubePlayer(
+    iframe,
+    initialVideoId,
+    container
+) {
+    if (window.mainYTPlayerReady && window.mainYTPlayer) {
+        readMainYouTubeDuration(initialVideoId, window.mainYTPlayer);
+        return;
+    }
+
+    if (window.mainYTPlayerInitializing) {
+        window.mainYTPendingVideoId = initialVideoId;
+        return;
+    }
+
+    window.mainYTPlayerInitializing = true;
+
+    try {
+        await ensureYTDurationAPI();
+
+        if (!iframe.isConnected) {
+            throw new Error('مشغل YouTube غير موجود');
+        }
+
+        window.mainYTPlayer = new YT.Player(iframe, {
+
+            events: {
+
+                onReady: event => {
+                    window.mainYTPlayer = event.target;
+                    window.mainYTPlayerReady = true;
+                    window.mainYTPlayerInitializing = false;
+
+                    const targetId =
+                        window.mainYTPendingVideoId ||
+                        initialVideoId;
+
+                    window.mainYTPendingVideoId = null;
+                    window.mainYTCurrentVideoId = String(targetId);
+
+                    if (String(targetId) !== String(initialVideoId)) {
+                        event.target.loadVideoById(targetId);
+                    }
+
+                    if (container) {
+                        container.classList.remove('loading');
+                    }
+
+                    readMainYouTubeDuration(
+                        targetId,
+                        event.target
+                    );
+                },
+
+                onStateChange: event => {
+
+                    if (
+                        event.data === YT.PlayerState.PLAYING ||
+                        event.data === YT.PlayerState.BUFFERING
+                    ) {
+                        if (container) {
+                            container.classList.remove('loading');
+                        }
+                    }
+
+                    if (event.data === YT.PlayerState.PLAYING) {
+                        readMainYouTubeDuration(
+                            window.mainYTCurrentVideoId,
+                            event.target
+                        );
+                    }
+                },
+
+                onError: event => {
+                    console.warn(
+                        'خطأ في مشغل YouTube:',
+                        event.data
+                    );
+                }
+            }
+        });
+
+    } catch (error) {
+        window.mainYTPlayerInitializing = false;
+
+        console.error(
+            'تعذر ربط YouTube API بالمشغل الكبير:',
+            error
+        );
+    }
+}
 
