@@ -1350,8 +1350,104 @@ if (video && video.userId) {
 
 }
    
+function getYoutubeIdFromCard(card) {
+  return card.dataset.youtubeId || card.dataset.videoId || null;
+}
+ async function readDurationForCard(card) {
+  const videoId = getYoutubeIdFromCard(card);
+  if (!videoId) return null;
 
- 
+  // منع التكرار
+  if (card.dataset.durationReaderAttached === '1') return null;
+  card.dataset.durationReaderAttached = '1';
+
+  // تحقق من الكاش أولاً
+  const cached = getCachedDuration(videoId);
+  if (cached) {
+    setCardDuration(card, cached);
+    return { videoId, formatted: cached, fromCache: true };
+  }
+
+  let host = null;
+  let player = null;
+  let timer = null;
+
+  try {
+    await ensureYTDurationAPI();
+
+    // حاوية مخفية داخل البطاقة (أو خارجها)
+    host = document.createElement('div');
+    host.style.cssText =
+      'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px;';
+    card.appendChild(host);
+
+    return await new Promise((resolve) => {
+      const MAX = 60, MS = 500;
+      let attempts = 0, done = false;
+
+      const cleanup = () => {
+        if (timer) { clearInterval(timer); timer = null; }
+        try { player?.destroy?.(); } catch (_) {}
+        try { host?.remove?.(); } catch (_) {}
+      };
+
+      const finish = (seconds) => {
+        if (done) return;
+        done = true;
+
+        const formatted = formatYTCardDuration(seconds);
+        setCachedDuration(videoId, formatted);
+        setCardDuration(card, formatted);
+        cleanup();
+        resolve({ videoId, seconds, formatted });
+      };
+
+      const poll = () => {
+        if (done) return;
+        try {
+          const s = player?.getDuration?.() ?? 0;
+          if (s > 0) return finish(s);
+        } catch (_) {}
+
+        if (++attempts >= MAX) {
+          done = true;
+          cleanup();
+          console.warn('تعذر استخراج المدة:', videoId);
+          resolve(null);
+        }
+      };
+
+      player = new YT.Player(host, {
+        videoId,
+        playerVars: { autoplay: 0, controls: 0, mute: 1, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: (e) => {
+            poll();
+            if (!done) timer = setInterval(poll, MS);
+          },
+          onStateChange: (e) => {
+            try {
+              const s = e.target.getDuration();
+              if (s > 0) finish(s);
+            } catch (_) {}
+          },
+          onError: (e) => {
+            console.warn('YT error:', videoId, e.data);
+            done = true;
+            cleanup();
+            resolve(null);
+          },
+        },
+      });
+    });
+  } catch (err) {
+    try { player?.destroy?.(); } catch (_) {}
+    try { host?.remove?.(); } catch (_) {}
+    try { delete card.dataset.durationReaderAttached; } catch (_) {}
+    console.error('خطأ في قراءة المدة:', videoId, err);
+    return null;
+  }
+}
  function getVideoEmbedUrl(video) {
     if (!video) return 'about:blank';
 
@@ -1386,6 +1482,23 @@ if (video && video.userId) {
 
     return 'about:blank';
 }
+function setCardDuration(card, formatted) {
+  if (!formatted) return;
+  const el = card.querySelector('.suggested-duration');
+  if (!el) return;
+  if (el.textContent.trim() === formatted) return;
+  el.textContent = formatted;
+  el.dataset.durationLoaded = '1';
+}
+
+// نسخة عامة (إن أردت التحديث بالمعرف)
+function updateVideoDuration(videoId, formatted) {
+  if (!formatted) return;
+  document
+    .querySelectorAll(`.suggested-video[data-video-id="${CSS.escape(videoId)}"], .suggested-video[data-youtube-id="${CSS.escape(videoId)}"]`)
+    .forEach(card => setCardDuration(card, formatted));
+}
+
         function updateVideoPlayerData(video) {
             
              
