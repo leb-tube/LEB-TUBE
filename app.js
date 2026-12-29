@@ -1869,36 +1869,12 @@ if (video && video.userId) {
    // تحميل الفيديوهات المقترحة والتعليقات
     loadSuggestedVideos(video.id);
     loadComments(video.id);
-suggested.forEach(video => {
-    const youtubeId = getVideoYoutubeId(video);
-    const cachedDuration = youtubeId ? getCachedDuration(youtubeId) : null;
-    const initialDuration = video.duration || cachedDuration || '--:--';
-
-    html += `
-        <div class="suggested-video"
-             data-video-id="${video.id}"
-             data-youtube-id="${youtubeId || ''}"
-             onclick="playVideo('${video.id}')">
-            <div class="suggested-thumbnail" style="position:relative;overflow:hidden;">
-                <img src="${video.thumbnail || 'https://placehold.co'}"
-                     alt="${video.title}"
-                     onerror="this.onerror=null;this.src='https://placehold.co';">
-                <div class="video-duration"
-                     data-video-id="${video.id}"
-                     data-youtube-id="${youtubeId || ''}">${initialDuration}</div>
-            </div>
-            <div class="suggested-info">
-                <h4 class="suggested-title">${video.title || 'بدون عنوان'}</h4>
-                <p class="suggested-channel">${video.userName || 'مستخدم'}</p>
-                <div class="suggested-meta">
-                    <span>${video.views || 0} 👁</span>
-                    <span>•</span>
-                    <span>${formatDate(video.createdAt)}</span>
-                </div>
-            </div>
-        </div>
-    `;
-});
+ requestAnimationFrame(() => {
+        if (typeof autoUpdateDurations === 'function') {
+            autoUpdateDurations();
+        }
+    });
+}
    
 
  
