@@ -4190,6 +4190,7 @@ function createTrendingVideoCard(video, filterType, rank) {
     `;
 
     videoCard.addEventListener('click', () => playVideo(video.id));
+   });
     return videoCard;
 }
 
