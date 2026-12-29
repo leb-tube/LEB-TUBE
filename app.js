@@ -1570,7 +1570,7 @@ function createVideoCard(video) {
             <img class="thumb-img" src="${video.thumbnail || defaultThumb}" 
                  alt="${video.title || 'فيديو'}" 
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
-            <div class="video-duration">${video.duration || '--:--'}</div>
+            <div class="video-duration">${video.duration || '--:--/--:--'}</div>
             <div class="video-play-overlay">
                 <button class="play-card-btn" onclick="event.stopPropagation(); playVideo('${video.id}')">
                     <i class="fas fa-play"></i>
