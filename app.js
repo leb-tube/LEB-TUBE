@@ -1192,6 +1192,83 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                 });
         }
 
+function ensureYTDurationAPI() {
+
+    // إذا كانت المكتبة محملة مسبقاً
+    if (window.YT && typeof window.YT.Player === 'function') {
+        return Promise.resolve(window.YT);
+    }
+
+    // منع تحميل المكتبة عدة مرات
+    if (window.__ytApiPromise) {
+        return window.__ytApiPromise;
+    }
+
+    window.__ytApiPromise = new Promise((resolve, reject) => {
+
+        let finished = false;
+
+        const timeout = setTimeout(() => {
+            finish(new Error('انتهت مهلة تحميل YouTube API'));
+        }, 20000);
+
+        function finish(error) {
+            if (finished) return;
+            finished = true;
+
+            clearTimeout(timeout);
+
+            if (error) {
+                window.__ytApiPromise = null;
+                reject(error);
+            } else {
+                resolve(window.YT);
+            }
+        }
+
+        // المحافظة على callback السابق إن وجد
+        const previousCallback = window.onYouTubeIframeAPIReady;
+
+        window.onYouTubeIframeAPIReady = function () {
+
+            try {
+                if (typeof previousCallback === 'function') {
+                    previousCallback();
+                }
+            } catch (error) {
+                console.warn('خطأ في callback السابق:', error);
+            }
+
+            if (window.YT && window.YT.Player) {
+                finish(null);
+            } else {
+                finish(new Error('YouTube Player غير جاهز'));
+            }
+        };
+
+        let script = document.querySelector(
+            'script[src*="youtube.com/iframe_api"]'
+        );
+
+        if (!script) {
+            script = document.createElement('script');
+            script.src = 'https://www.youtube.com/iframe_api';
+
+            script.onerror = () => {
+                finish(new Error('تعذر تحميل YouTube IFrame API'));
+            };
+
+            document.head.appendChild(script);
+        } else {
+            script.addEventListener('error', () => {
+                finish(new Error('فشل تحميل YouTube API'));
+            }, { once: true });
+        }
+    });
+
+    return window.__ytApiPromise;
+}
+
 function playVideo(videoId, fastMode = false) {
   clearTimeout(previewDelayTimer);
 if (activePreviewCard) {
