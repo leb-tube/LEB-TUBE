@@ -1287,56 +1287,65 @@ if (video && video.userId) {
         videoIframe.onerror = () => videoIframeContainer.classList.remove('loading');
     }
 
+
     // تحديث المشاهدات وتسجيل السجل
-   
-if (video.id) {
+    if (video.id) {
 
-    // تحديث عدد المشاهدات فقط في Firebase
-    const viewsRef = database.ref(`videos/${video.id}/views`);
+        const viewsRef = database.ref(
+            `videos/${video.id}/views`
+        );
 
-    viewsRef.transaction(currentViews => {
-        return (Number(currentViews) || 0) + 1;
-    }).then(result => {
+        viewsRef.transaction(
+            currentViews => {
+                return (Number(currentViews) || 0) + 1;
+            },
+            (error, committed, snapshot) => {
 
-        if (!result.committed) return;
+                if (error) {
+                    console.error('❌ خطأ تحديث المشاهدات:', error);
+                    return;
+                }
 
-        const newViews = Number(result.snapshot.val()) || 0;
+                if (!committed) return;
 
-        // تحديث البيانات المحلية
-        video.views = newViews;
+                const newViews = Number(snapshot.val()) || 0;
 
-        // تحديث عدد المشاهدات في المشغل الكبير
-        if (videoViews) {
-            videoViews.textContent = `${newViews} 👁`;
+                video.views = newViews;
+
+                if (videoViews) {
+                    videoViews.textContent = `${newViews} 👁`;
+                }
+            }
+        );
+
+        // تسجيل سجل المشاهدة
+        if (!fastMode && currentUser) {
+            database.ref(
+                `users/${currentUser.uid}/history/${video.id}`
+            ).set({
+                watchedAt: Date.now()
+            }).catch(error => {
+                console.error('خطأ في حفظ سجل المشاهدة:', error);
+            });
         }
-
-    }).catch(error => {
-        console.error('❌ تعذر تحديث المشاهدات:', error);
-    });
-
-    // تسجيل سجل المشاهدة
-    if (!fastMode && currentUser) {
-        database.ref(
-            `users/${currentUser.uid}/history/${video.id}`
-        ).set({
-            watchedAt: Date.now()
-        }).catch(error => {
-            console.error('تعذر حفظ سجل المشاهدة:', error);
-        });
     }
-}
 
-// تحميل الفيديوهات المقترحة والتعليقات
-loadSuggestedVideos(video.id);
-loadComments(video.id);
+    // تحميل الفيديوهات المقترحة والتعليقات
+    loadSuggestedVideos(video.id);
+    loadComments(video.id);
 
-if (fastMode) {
-    const videoContent = document.querySelector('.video-player-content');
+    if (fastMode) {
+        const videoContent = document.querySelector(
+            '.video-player-content'
+        );
 
-    if (videoContent) {
-        videoContent.scrollTop = 0;
+        if (videoContent) {
+            videoContent.scrollTop = 0;
+        }
     }
+
 }
+   
 
  
  function getVideoEmbedUrl(video) {
