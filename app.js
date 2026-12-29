@@ -5320,4 +5320,116 @@ function getChannelAvatarUrl(sub, channelId, activeUser) {
         isMyChannel ? activeUser.avatar : ''
     );
 }
+  function loadHistoryContent() {
+    if (!currentUser) return;
+
+    const historyGrid = document.getElementById('historyVideoGrid');
+    if (!historyGrid) return;
+
+    historyGrid.innerHTML = `
+        <div class="loading">
+            <div class="spinner"></div>
+            <p>جاري تحميل سجل المشاهدة...</p>
+        </div>
+    `;
+
+    database.ref(`users/${currentUser.uid}/history`).orderByChild('watchedAt').once('value')
+        .then(snapshot => {
+            historyGrid.innerHTML = '';
+            const historyData = snapshot.val();
+
+            if (!historyData) {
+                historyGrid.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-history"></i>
+                        <h3>سجل المشاهدة فارغ</h3>
+                        <p>الفيديوهات التي تشاهدها ستظهر هنا تلقائياً</p>
+                        <button class="filter-btn active" onclick="showPage('home-page')">
+                            <i class="fas fa-video"></i> تصفح الفيديوهات
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const historyItems = Object.entries(historyData)
+                .map(([videoId, info]) => ({
+                    videoId,
+                    ...(typeof info === 'object' ? info : { watchedAt: info })
+                }))
+                .sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0));
+
+            const headerImg = document.getElementById('headerAvatarImage');
+            const myAvatarUrl =
+                (headerImg && headerImg.src && headerImg.src !== window.location.href && headerImg.style.display !== 'none')
+                    ? headerImg.src
+                    : null;
+            const defaultThumb = 'https://placehold.co';
+
+            historyItems.forEach(item => {
+                const video = (typeof videos !== 'undefined' && Array.isArray(videos))
+                    ? videos.find(v => v.id === item.videoId)
+                    : null;
+
+                if (!video) return;
+
+                const isOwner = currentUser && video.userId && (currentUser.uid === video.userId);
+                const channelAvatarUrl = video.userAvatar || video.channelAvatar || (isOwner ? myAvatarUrl : null);
+                const channelLetter = video.userName ? video.userName.charAt(0).toUpperCase() : 'U';
+
+                const channelAvatarHtml = channelAvatarUrl
+                    ? `<img src="${channelAvatarUrl}" alt="${video.userName || 'مستخدم'}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;">`
+                    : channelLetter;
+
+                // ✅ YouTube ID + الكاش
+                const youtubeId = getVideoYoutubeId(video);
+                const cachedDuration = youtubeId ? getCachedDuration(youtubeId) : null;
+                const initialDuration = video.duration || cachedDuration || '--:--';
+
+                const card = document.createElement('div');
+                card.className = 'video-card';
+                card.setAttribute('data-video-id', video.id);
+                if (youtubeId) card.dataset.youtubeId = youtubeId;
+                if (initialDuration !== '--:--') {
+                    card.dataset.durationReaderAttached = '1';
+                }
+
+                card.onclick = () => playVideo(video.id);
+
+                card.innerHTML = `
+                    <div class="video-thumbnail" style="position:relative;">
+                        <img src="${video.thumbnail || defaultThumb}"
+                             alt="${video.title || 'فيديو'}"
+                             onerror="this.onerror=null;this.src='${defaultThumb}';">
+                        <div class="video-duration"
+                             data-video-id="${video.id}"
+                             data-youtube-id="${youtubeId || ''}">${initialDuration}</div>
+                    </div>
+                    <div class="video-info">
+                        <div class="channel-avatar" data-user-id="${video.userId || ''}">${channelAvatarHtml}</div>
+                        <div class="video-details">
+                            <h3 class="video-title">${video.title || 'بدون عنوان'}</h3>
+                            <div class="channel-name">${video.userName || 'مستخدم'}</div>
+                            <div class="video-meta">
+                                <span><i class="fas fa-clock"></i> تمت المشاهدة ${typeof formatDate === 'function' ? formatDate(item.watchedAt) : ''}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                historyGrid.appendChild(card);
+            });
+
+            // ✅ بعد رسم البطاقات — شغّل القراءة للتي لم تُملأ
+            requestAnimationFrame(() => {
+                if (typeof autoUpdateDurations === 'function') {
+                    autoUpdateDurations();
+                }
+            });
+        })
+        .catch(error => {
+            console.error('خطأ في تحميل السجل:', error);
+            historyGrid.innerHTML = `<div class="empty-state"><p>حدث خطأ أثناء تحميل السجل</p></div>`;
+        });
+}
 //**************//
