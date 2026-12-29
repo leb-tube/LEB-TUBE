@@ -4162,11 +4162,7 @@ function createTrendingVideoCard(video, filterType, rank) {
             <div class="video-details">
                 <h3 class="video-title">${video.title || 'بدون عنوان'}</h3>
                 <div class="channel-name">${video.userName || 'مستخدم'}</div>
-                <div class="video-meta">
-                    <span><i class="fas fa-${filterIcon}"></i> ${filterValue}</span>
-                    <span>•</span>
-                    <span>${formatViews(video.views || 0)} 👁</span>
-                </div>
+                
             </div>
         </div>
     `;
