@@ -619,7 +619,10 @@ function formatYTCardDuration(seconds) {
                     ${videoSrc ? `
                      
                     ` : ''}
-                    <div class="suggested-duration">${video.duration || '--:--'}</div>
+                    <div class="suggested-video"
+     data-video-id="${video.id}"
+     data-youtube-id="${video.youtubeId || video.id}"
+     onclick="playVideo('${video.id}')">
                 </div>
                 <div class="suggested-info">
                     <h4 class="suggested-title">${video.title || 'بدون عنوان'}</h4>
@@ -1608,7 +1611,10 @@ function createVideoCard(video) {
             <img class="thumb-img" src="${video.thumbnail || defaultThumb}" 
                  alt="${video.title || 'فيديو'}" 
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
-             <div class="suggested-duration">${video.duration || '--:--'}</div>
+             <div class="suggested-video"
+     data-video-id="${video.id}"
+     data-youtube-id="${video.youtubeId || video.id}"
+     onclick="playVideo('${video.id}')">
             <div class="video-play-overlay">
                 <button class="play-card-btn" onclick="event.stopPropagation(); playVideo('${video.id}')">
                     <i class="fas fa-play"></i>
@@ -3771,7 +3777,10 @@ function createTrendingVideoCard(video, filterType, rank) {
             <img src="${video.thumbnail || defaultThumb}" 
                  alt="${video.title || 'فيديو'}"
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
-                <div class="suggested-duration">${video.duration || '--:--'}</div>
+                <div class="suggested-video"
+     data-video-id="${video.id}"
+     data-youtube-id="${video.youtubeId || video.id}"
+     onclick="playVideo('${video.id}')">
 
         </div>
         <div class="video-info">
@@ -4653,7 +4662,10 @@ function loadHistoryContent() {
                         <img src="${video.thumbnail || defaultThumb}" 
                              alt="${video.title || 'فيديو'}"
                              onerror="this.onerror=null; this.src='${defaultThumb}';">
-                             <div class="suggested-duration">${video.duration || '--:--'}</div>
+                             <div class="suggested-video"
+     data-video-id="${video.id}"
+     data-youtube-id="${video.youtubeId || video.id}"
+     onclick="playVideo('${video.id}')">
                     </div>
                     <div class="video-info">
                         <div class="channel-avatar" data-user-id="${video.userId || ''}">${channelAvatarHtml}</div>
