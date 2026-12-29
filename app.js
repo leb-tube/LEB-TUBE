@@ -1,6 +1,6 @@
 
 
-  const CLOUDINARY_CLOUD_NAME = "nnag6nrm";
+  const CLOUDINARY_CLOUD_NAME = "nnag6nrm"; 
 const CLOUDINARY_IMAGE_PRESET = "lebbook_video";
 const CLOUDINARY_VIDEO_PRESET = "vedio-Upload";
 const CLOUDINARY_IMAGE_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`;
