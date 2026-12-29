@@ -275,26 +275,32 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
   }
 
   // ---- 5. دوال استخراج المعرّفات ----
-  function extractYouTubeId(input) {
-    if (!input || typeof input !== 'string') return null;
-    const s = input.trim();
-    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
-    try {
-      const u = new URL(s);
-      if (u.hostname === 'youtu.be') {
-        const id = u.pathname.slice(1).split('/')[0];
-        return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
-      }
-      const v = u.searchParams.get('v');
-      if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
-      const m = u.pathname.match(/\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{11})/);
-      if (m) return m[1];
-    } catch (_) {
-      const m = s.match(/(?:v=|\/)([A-Za-z0-9_-]{11})(?:[&?/]|$)/);
-      if (m) return m[1];
+function extractYouTubeId(input) {
+  if (!input || typeof input !== 'string') return null;
+
+  // إن كان أصلاً YouTube ID (11 حرفاً)
+  if (/^[A-Za-z0-9_-]{11}$/.test(input)) return input;
+
+  try {
+    const url = new URL(input, location.origin);
+
+    // youtu.be/XXXX
+    if (url.hostname.includes('youtu.be')) {
+      const id = url.pathname.slice(1).split('/')[0];
+      return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
     }
-    return null;
-  }
+
+    // youtube.com/watch?v=XXXX
+    const v = url.searchParams.get('v');
+    if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+
+    // youtube.com/embed/XXXX أو /shorts/XXXX
+    const m = url.pathname.match(/\/(?:embed|shorts)\/([A-Za-z0-9_-]{11})/);
+    if (m) return m[1];
+  } catch (_) {}
+
+  return null;
+}
 
   function normalizeCloudinaryUrl(url) {
     if (!url || !url.includes('cloudinary.com')) return url;
@@ -709,19 +715,17 @@ function autoUpdateDurations(root = document.body) {
     suggested.forEach(video => {
         const videoSrc = video.url || video.videoUrl || '';
         html += `
-               <div class="suggested-video" data-video-id="${video.id}" onclick="playVideo('${video.id}')">
-                  <div class="suggested-thumbnail" style="position: relative; overflow: hidden;">
-                    <img src="${video.thumbnail || 'https://placehold.co'}" 
-                         alt="${video.title}"
-                         onerror="this.src='https://placehold.co'">
+<div class="suggested-video"
+     data-video-id="${video.id}"
+     data-youtube-id="${video.youtubeId || extractYouTubeId(video.url) || ''}"
+     onclick="playVideo('${video.id}')">                         onerror="this.src='https://placehold.co'">
                     ${videoSrc ? `
                      
                     ` : ''}
-                    <div class="suggested-video"
+<div class="suggested-video"
      data-video-id="${video.id}"
-     data-youtube-id="${video.youtubeId || video.id}"
-     onclick="playVideo('${video.id}')">
-                </div>
+     data-youtube-id="${video.youtubeId || extractYouTubeId(video.url) || ''}"
+     onclick="playVideo('${video.id}')">                </div>
                 <div class="suggested-info">
                     <h4 class="suggested-title">${video.title || 'بدون عنوان'}</h4>
                     <p class="suggested-channel">${video.userName || 'مستخدم'}</p>
@@ -1450,7 +1454,20 @@ if (video && video.userId) {
 }
    
 function getYoutubeIdFromCard(card) {
-  return card.dataset.youtubeId || card.dataset.videoId || null;
+  // جرّب الحقول بالترتيب
+  const candidates = [
+    card.dataset.youtubeId,
+    card.dataset.videoId,
+    card.querySelector('img')?.src,
+    card.querySelector('a')?.href,
+    card.querySelector('[data-youtube-id]')?.dataset.youtubeId,
+  ];
+
+  for (const c of candidates) {
+    const id = extractYouTubeId(c);
+    if (id) return id;
+  }
+  return null;
 }
 /* ============================================================
    1) تحميل YouTube IFrame API (مرة واحدة)
@@ -1867,7 +1884,7 @@ function createVideoCard(video) {
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
              <div class="suggested-video"
      data-video-id="${video.id}"
-     data-youtube-id="${video.youtubeId || video.id}"
+     data-youtube-id="${video.youtubeId || extractYouTubeId(video.url) || ''}"
      onclick="playVideo('${video.id}')">
             <div class="video-play-overlay">
                 <button class="play-card-btn" onclick="event.stopPropagation(); playVideo('${video.id}')">
@@ -4031,11 +4048,10 @@ function createTrendingVideoCard(video, filterType, rank) {
             <img src="${video.thumbnail || defaultThumb}" 
                  alt="${video.title || 'فيديو'}"
                  onerror="this.onerror=null; this.src='${defaultThumb}';">
-                <div class="suggested-video"
+ <div class="suggested-video"
      data-video-id="${video.id}"
-     data-youtube-id="${video.youtubeId || video.id}"
-     onclick="playVideo('${video.id}')">
-
+     data-youtube-id="${video.youtubeId || extractYouTubeId(video.url) || ''}"
+     onclick="playVideo('${video.id}')">   
         </div>
         <div class="video-info">
             <div class="channel-avatar" data-user-id="${video.userId || ''}">${channelAvatarHtml}</div>
@@ -4916,11 +4932,11 @@ function loadHistoryContent() {
                         <img src="${video.thumbnail || defaultThumb}" 
                              alt="${video.title || 'فيديو'}"
                              onerror="this.onerror=null; this.src='${defaultThumb}';">
-                             <div class="suggested-video"
+                             <div cla<div class="suggested-video"
      data-video-id="${video.id}"
-     data-youtube-id="${video.youtubeId || video.id}"
-     onclick="playVideo('${video.id}')">
-                    </div>
+     data-youtube-id="${video.youtubeId || extractYouTubeId(video.url) || ''}"
+     onclick="playVideo('${video.id}')">ss="suggested-video"
+                      </div>
                     <div class="video-info">
                         <div class="channel-avatar" data-user-id="${video.userId || ''}">${channelAvatarHtml}</div>
                         <div class="video-details">
