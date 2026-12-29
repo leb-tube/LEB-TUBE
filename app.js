@@ -1094,7 +1094,6 @@ function createVideoCard(video) {
     `;
 
     videoCard.addEventListener('click', () => playVideo(video.id));
-   });
     return videoCard;
 }
 /* ============================================================
@@ -1869,11 +1868,18 @@ if (video && video.userId) {
    // تحميل الفيديوهات المقترحة والتعليقات
     loadSuggestedVideos(video.id);
     loadComments(video.id);
- requestAnimationFrame(() => {
+   requestAnimationFrame(() => {
         if (typeof autoUpdateDurations === 'function') {
             autoUpdateDurations();
         }
     });
+
+    if (fastMode) {
+        const videoContent = document.querySelector('.video-player-content');
+        if (videoContent) {
+            videoContent.scrollTop = 0;
+        }
+    }
 }
    
 
@@ -4159,7 +4165,7 @@ function createTrendingVideoCard(video, filterType, rank) {
     `;
 
     videoCard.addEventListener('click', () => playVideo(video.id));
-   });
+
     return videoCard;
 }
 
