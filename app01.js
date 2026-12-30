@@ -3103,7 +3103,7 @@ async function toggleSubscribe() {
             document.getElementById('videoDescription').value = '';
         }
 
-        async function addVideo() {
+     async function addVideo() {
     // 1) التحقق من تسجيل الدخول
     if (typeof currentUser === 'undefined' || !currentUser) {
         showMessage('addVideoMessage', 'يجب تسجيل الدخول لإضافة فيديو', 'error');
@@ -3148,11 +3148,12 @@ async function toggleSubscribe() {
 
         // 5) حسب المصدر
         if (source === 'youtube') {
+            // ===== YouTube =====
             const url = (document.getElementById('videoUrl')?.value ?? '').trim();
             if (!url) throw new Error('يرجى إدخال رابط YouTube');
 
             const ytMatch = url.match(
-                /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+                /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
             );
             const videoId = ytMatch ? ytMatch[1] : null;
             if (!videoId) throw new Error('رابط YouTube غير صالح');
@@ -3165,7 +3166,94 @@ async function toggleSubscribe() {
                 thumbnail: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
             };
 
-        } else { // Cloudinary
+        } else if (source === 'url') {
+            // ===== رابط خارجي (Cloudinary URL / Vimeo / TikTok / Facebook / MP4) =====
+            const url = (document.getElementById('videoUrl')?.value ?? '').trim();
+            if (!url) throw new Error('يرجى إدخال رابط الفيديو');
+            if (!/^https?:\/\/.+/i.test(url)) {
+                throw new Error('الرابط غير صالح. يجب أن يبدأ بـ http:// أو https://');
+            }
+
+            const info = detectVideoPlatform(url);
+            if (!info || info.platform === 'unknown') {
+                throw new Error('الرابط غير مدعوم. استخدم YouTube, Vimeo, TikTok, Facebook, Cloudinary, أو رابط MP4 مباشر.');
+            }
+            if (info.platform === 'youtube') {
+                throw new Error('روابط YouTube يجب إضافتها من خيار "YouTube" في الأعلى');
+            }
+
+            let thumbnail = '';
+            let videoId = info.id || '';
+
+            switch (info.platform) {
+                case 'cloudinary': {
+                    const parsed = parseCloudinaryUrl(url);
+                    if (!parsed) {
+                        throw new Error('رابط Cloudinary غير صالح. يجب أن يكون بالشكل: https://res.cloudinary.com/{cloud}/video/upload/...');
+                    }
+                    if (parsed.resourceType !== 'video') {
+                        throw new Error('الرابط ليس لفيديو Cloudinary');
+                    }
+
+                    videoData.url = parsed.rawUrl;
+                    videoData.videoId = parsed.publicId;
+                    videoData.thumbnail = `https://res.cloudinary.com/${parsed.cloudName}/video/upload/so_0,w_1280/${parsed.version ? `v${parsed.version}/` : ''}${parsed.publicId}.jpg`;
+                    videoData.resourceType = 'video';
+                    videoData.cloudinaryCloud = parsed.cloudName;
+                    videoData.cloudinaryVersion = parsed.version;
+
+                    // جلب المدة
+                    const duration = await getVideoDuration(parsed.rawUrl).catch(() => null);
+                    if (duration) {
+                        videoData.duration = `${Math.floor(duration / 60)}:${String(Math.floor(duration % 60)).padStart(2, '0')}`;
+                    }
+                    break;
+                }
+
+                case 'vimeo': {
+                    thumbnail = 'https://placehold.co/600x400/1a1a2e/ffffff?text=Vimeo';
+                    try {
+                        const res = await fetch(`https://vimeo.com/api/oembed.json?url=${encodeURIComponent(url)}`);
+                        if (res.ok) {
+                            const d = await res.json();
+                            if (d.thumbnail_url) thumbnail = d.thumbnail_url;
+                            if (!videoData.title && d.title) videoData.title = d.title;
+                        }
+                    } catch (_) {}
+                    break;
+                }
+
+                case 'tiktok': {
+                    thumbnail = 'https://placehold.co/600x400/000000/ffffff?text=TikTok';
+                    try {
+                        const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`);
+                        if (res.ok) {
+                            const d = await res.json();
+                            if (d.thumbnail_url) thumbnail = d.thumbnail_url;
+                            if (!videoData.title && d.title) videoData.title = d.title;
+                        }
+                    } catch (_) {}
+                    break;
+                }
+
+                case 'facebook':
+                    thumbnail = 'https://placehold.co/600x400/1877f2/ffffff?text=Facebook';
+                    break;
+
+                case 'direct':
+                    thumbnail = 'https://placehold.co/600x400/333333/ffffff?text=Video';
+                    break;
+            }
+
+            videoData = {
+                ...videoData,
+                platform: info.platform,
+                thumbnail: videoData.thumbnail || thumbnail,
+                videoId
+            };
+
+        } else {
+            // ===== رفع ملف إلى Cloudinary =====
             const fileInput = document.getElementById('videoFileInput');
             const file = fileInput?.files?.[0];
             if (!file) throw new Error('يرجى اختيار ملف فيديو');
@@ -3175,14 +3263,15 @@ async function toggleSubscribe() {
             addBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع...';
             showMessage('addVideoMessage', 'جاري رفع الفيديو إلى Cloudinary...', 'info');
 
-           const result = await uploadToCloudinary(
-    file,
-    'video',
-    (percent) => {
-        if (progressEl) progressEl.textContent = `نسبة الرفع: ${percent}%`;
-        addBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${percent}%`;
-    }
-);
+            const result = await uploadToCloudinary(
+                file,
+                'video',
+                (percent) => {
+                    if (progressEl) progressEl.textContent = `نسبة الرفع: ${percent}%`;
+                    addBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${percent}%`;
+                }
+            );
+
             const durationText = result.duration
                 ? `${Math.floor(result.duration / 60)}:${String(Math.floor(result.duration % 60)).padStart(2, '0')}`
                 : '--:--';
