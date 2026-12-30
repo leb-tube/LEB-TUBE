@@ -2427,17 +2427,28 @@ body:has(.sidebar:not(.collapsed)) .page {
 /* ============================================================
    1) صفحة البروفايل
    ============================================================ */
-#profile-page {
-    direction: rtl;
-    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-    max-width: 900px;
-    margin: 0 auto;
-    padding: 24px;
-    background: var(--bg-primary);
-    min-height: 100vh;
-    box-sizing: border-box;
-    color: var(--text-primary);
+/* اجعل البروفايل يأخذ مساحته الطبيعية داخل حاوية الصفحات */
+#profile-page.page,
+#profile-page.page.active {
+    direction: rtl !important;
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif !important;
+    width: 100% !important;
+    max-width: 100% !important; /* يلغي التمركز المنفصل الذي يسحبه تحت السايدبار */
+    margin: 0 !important;
+    padding: 24px !important;
+    background: var(--bg-primary) !important;
+    min-height: 100vh !important;
+    box-sizing: border-box !important;
+    color: var(--text-primary) !important;
 }
+
+/* لتحديد عرض مريح للمحتوى الداخلي فقط (البطاقة والتصنيفات) دون إفساد تخطيط الصفحة */
+#profile-page .profile-header,
+#profile-page .categories-management {
+    max-width: 900px !important;
+    margin-inline: auto !important;
+}
+
 
 .profile-header {
     display: flex;
