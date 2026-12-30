@@ -1713,7 +1713,7 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                    // بعد رسم كل البطاقات
               if (typeof autoUpdateDurations === 'function') {
               setTimeout(() => autoUpdateDurations(), 100);
-                syncSubscribeButton();
+                
 
                }
                 })
