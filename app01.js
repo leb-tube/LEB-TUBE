@@ -5518,13 +5518,14 @@ function getChannelAvatarUrl(sub, channelId, activeUser) {
         });
 }
 function goBack() {
-  // Check if there is a previous page within the current session history
-  if (window.history.length > 1 && document.referrer.includes(window.location.host)) {
+  // إذا كان هناك سجل تصفح سابق، ارجع خطوة للوراء
+  if (window.history.length > 1) {
     window.history.back();
   } else {
-    // Fallback to your home page if opened directly
+    // إذا فُتحت الصفحة مباشرة بدون صفحة سابقة، اذهب للصفحة الرئيسية
     window.location.href = 'YTP.html'; 
   }
 }
+
 
 //**************//
