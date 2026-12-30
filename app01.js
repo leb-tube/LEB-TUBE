@@ -2303,64 +2303,87 @@ function stopAndRemovePreview(card) {
                 });
         }
 
-        function toggleSubscribe() {
-            if (!currentUser) {
-                showGlobalMessage('يجب تسجيل الدخول للاشتراك في القنوات', 'error');
-                return;
-            }
+   async function toggleSubscribe() {
+    if (!currentUser) {
+        showGlobalMessage('يجب تسجيل الدخول للاشتراك في القنوات', 'error');
+        return;
+    }
 
-            if (!currentPlayingVideo) return;
+    if (!currentPlayingVideo || !currentPlayingVideo.userId) return;
 
-            const userSubsRef = database.ref('users/' + currentUser.uid + '/subscriptions');
-            const isSubscribed = userSubscriptions.includes(currentPlayingVideo.userId);
-            const subscribeBtn = document.getElementById('subscribeBtn');
+    const channelId = currentPlayingVideo.userId;
 
-            if (isSubscribed) {
+    // 1. منع المستخدم من الاشتراك في قناته الخاصة
+    if (channelId === currentUser.uid) {
+        showGlobalMessage('لا يمكنك الاشتراك في قناتك الخاصة', 'info');
+        return;
+    }
 
+    const subscribeBtn = document.getElementById('subscribeBtn');
+    if (subscribeBtn) subscribeBtn.disabled = true; // منع النقر المزدوج أثناء الحفظ
+
+    const userSubsRef = database.ref(`users/${currentUser.uid}/subscriptions`);
+    const channelSubsCountRef = database.ref(`users/${channelId}/subscribersCount`);
+    const isSubscribed = Array.isArray(userSubscriptions) && userSubscriptions.includes(channelId);
+
+    try {
+        // جلب القائمة الحالية بأمان وتحويلها لمصفوفة حتى لو رجعت ككائن من Firebase
+        const snap = await userSubsRef.once('value');
+        const rawVal = snap.val();
+        let currentSubs = Array.isArray(rawVal)
+            ? [...rawVal]
+            : rawVal && typeof rawVal === 'object'
+                ? Object.values(rawVal)
+                : [];
+
+        if (isSubscribed) {
+            // إلغاء الاشتراك
+            currentSubs = currentSubs.filter((id) => id !== channelId);
+            await userSubsRef.set(currentSubs);
+
+            // إنقاص عداد المشتركين للقناة بأمان
+            await channelSubsCountRef.transaction((count) => Math.max(0, (count || 0) - 1));
+
+            userSubscriptions = currentSubs;
+            if (subscribeBtn) {
                 subscribeBtn.classList.remove('subscribed');
                 subscribeBtn.textContent = 'اشتراك';
-                subscribeBtn.style.background = 'var(--primary-color)';
+                subscribeBtn.style.background = 'var(--primary-color, #cc0000)';
+            }
+            showGlobalMessage('تم إلغاء الاشتراك', 'info');
+        } else {
+            // إضافة الاشتراك
+            if (!currentSubs.includes(channelId)) {
+                currentSubs.push(channelId);
+            }
+            await userSubsRef.set(currentSubs);
 
-                userSubsRef.transaction((subs) => {
-                    if (subs) {
-                        const index = subs.indexOf(currentPlayingVideo.userId);
-                        if (index > -1) {
-                            subs.splice(index, 1);
-                        }
-                    }
-                    return subs;
-                }).then(() => {
+            // زيادة عداد المشتركين للقناة
+            await channelSubsCountRef.transaction((count) => (count || 0) + 1);
 
-                    const index = userSubscriptions.indexOf(currentPlayingVideo.userId);
-                    if (index > -1) {
-                        userSubscriptions.splice(index, 1);
-                    }
-                    showGlobalMessage('تم إلغاء الاشتراك', 'info');
-                });
-
-            } else {
-
+            userSubscriptions = currentSubs;
+            if (subscribeBtn) {
                 subscribeBtn.classList.add('subscribed');
                 subscribeBtn.textContent = 'مشترك';
                 subscribeBtn.style.background = '#606060';
-
-                userSubsRef.transaction((subs) => {
-                    if (!subs) {
-                        subs = [];
-                    }
-                    if (!subs.includes(currentPlayingVideo.userId)) {
-                        subs.push(currentPlayingVideo.userId);
-                    }
-                    return subs;
-                }).then(() => {
-
-                    if (!userSubscriptions.includes(currentPlayingVideo.userId)) {
-                        userSubscriptions.push(currentPlayingVideo.userId);
-                    }
-                    showGlobalMessage('تم الاشتراك في القناة', 'success');
-                });
             }
+            showGlobalMessage('تم الاشتراك في القناة', 'success');
         }
+
+        // تحديث رقم المشتركين المعروض في صفحة الفيديو فوراً
+        const subsDisplay = document.getElementById('channelSubscribersCount');
+        if (subsDisplay) {
+            const updatedCountSnap = await channelSubsCountRef.once('value');
+            subsDisplay.textContent = `${updatedCountSnap.val() || 0} مشترك`;
+        }
+    } catch (error) {
+        console.error('toggleSubscribe error:', error);
+        showGlobalMessage('تعذر تحديث الاشتراك: ' + error.message, 'error');
+    } finally {
+        if (subscribeBtn) subscribeBtn.disabled = false;
+    }
+}
+
 
         function updateLikeCounter(videoId, newCount) {
             if (currentPlayingVideo && currentPlayingVideo.id === videoId) {
