@@ -1693,6 +1693,7 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                         <p>كن أول من يضيف فيديو إلى المنصة</p>
                     </div>`;
                         return;
+                      
                     }
 
                     videos = [];
@@ -1712,6 +1713,8 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                    // بعد رسم كل البطاقات
               if (typeof autoUpdateDurations === 'function') {
               setTimeout(() => autoUpdateDurations(), 100);
+                
+
                }
                 })
                 .catch(error => {
@@ -2303,64 +2306,581 @@ function stopAndRemovePreview(card) {
                 });
         }
 
-        function toggleSubscribe() {
-            if (!currentUser) {
-                showGlobalMessage('يجب تسجيل الدخول للاشتراك في القنوات', 'error');
+async function loadSubscriptionsContent() {
+    const activeUser =
+        (typeof auth !== 'undefined' && auth.currentUser) ||
+        (typeof currentUser !== 'undefined' ? currentUser : null);
+
+    if (!activeUser || !activeUser.uid) return;
+
+    const channelsContainer = document.getElementById('subscriptionsChannels');
+    const countEl = document.getElementById('subscriptionsCount');
+    const videosCountEl = document.getElementById('subscriptionsVideos');
+
+    if (!channelsContainer) return;
+
+    // التحقق من روابط الصور
+    const validAvatar = (...values) => {
+        for (const value of values) {
+            if (
+                typeof value === 'string' &&
+                value.trim() !== '' &&
+                value.trim() !== 'null' &&
+                value.trim() !== 'undefined'
+            ) {
+                return value.trim();
+            }
+        }
+        return '';
+    };
+
+    // عرض صورة القناة
+    const setAvatar = (element, imageUrl, fallback) => {
+        if (!element) return;
+
+        element.replaceChildren();
+        element.style.backgroundImage = 'none';
+
+        if (!imageUrl) {
+            element.textContent = fallback;
+            return;
+        }
+
+        const img = document.createElement('img');
+
+        img.src = imageUrl;
+        img.alt = 'صورة القناة';
+
+        Object.assign(img.style, {
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            borderRadius: '50%',
+            display: 'block'
+        });
+
+        img.onerror = () => {
+            img.remove();
+            element.textContent = fallback;
+        };
+
+        element.appendChild(img);
+    };
+
+    // حالة التحميل
+    channelsContainer.innerHTML = `
+        <div class="loading" style="text-align:center;padding:40px;">
+            <div class="spinner"></div>
+            <p style="margin-top:12px;color:var(--text-secondary,#aaa);">
+                جاري تحميل القنوات...
+            </p>
+        </div>
+    `;
+
+    try {
+
+        // 1. جلب الاشتراكات — ✅ المسار المصرّح به في الـ rules
+        const snapshot = await database
+            .ref(`userSubscriptions/${activeUser.uid}`)
+            .once('value');
+
+        const rawSubs = snapshot.val();
+        let channelList = [];
+
+        // دعم المصفوفة والكائن
+        if (Array.isArray(rawSubs)) {
+
+            channelList = rawSubs
+                .filter(item => item !== null && item !== undefined)
+                .map(item => {
+
+                    if (typeof item === 'object') {
+                        return {
+                            ...item,
+                            id: item.id || item.channelId
+                        };
+                    }
+
+                    return { id: String(item) };
+                });
+
+        } else if (rawSubs && typeof rawSubs === 'object') {
+
+            channelList = Object.entries(rawSubs)
+                .filter(([key, value]) =>
+                    value !== false &&
+                    value !== null &&
+                    value !== undefined
+                )
+                .map(([key, value]) => {
+
+                    if (typeof value === 'object') {
+                        return {
+                            ...value,
+                            id: value.id || value.channelId || key
+                        };
+                    }
+
+                    return { id: key };
+                });
+        }
+
+        // إزالة المعرفات الفارغة والمكررة
+        const uniqueChannels = new Map();
+
+        channelList.forEach(sub => {
+            if (sub.id === null || sub.id === undefined) return;
+
+            const id = String(sub.id).trim();
+
+            if (id) {
+                uniqueChannels.set(id, {
+                    ...sub,
+                    id
+                });
+            }
+        });
+
+        channelList = [...uniqueChannels.values()];
+
+        if (countEl) {
+            countEl.textContent = channelList.length;
+        }
+
+        // لا توجد اشتراكات
+        if (channelList.length === 0) {
+
+            if (videosCountEl) {
+                videosCountEl.textContent = '0';
+            }
+
+            channelsContainer.innerHTML = `
+                <div class="empty-state"
+                     style="text-align:center;padding:50px 20px;">
+
+                    <i class="fas fa-users"
+                       style="font-size:48px;margin-bottom:16px;opacity:.3;color:#ff6b6b;">
+                    </i>
+
+                    <h3 style="margin-bottom:8px;">
+                        لا توجد اشتراكات حالياً
+                    </h3>
+
+                    <p style="color:var(--text-secondary,#aaa);margin-bottom:20px;">
+                        اشترك في القنوات لتظهر هنا وتتابع أحدث فيديوهاتها
+                    </p>
+
+                    <button class="filter-btn active"
+                            onclick="showPage('home-page')">
+                        <i class="fas fa-video"></i>
+                        استكشاف الفيديوهات
+                    </button>
+                </div>
+            `;
+
+            return;
+        }
+
+        // 2. الحصول على قائمة الفيديوهات
+        const videoList =
+            typeof videos !== 'undefined' && Array.isArray(videos)
+                ? videos
+                : [];
+
+        const channelIds = channelList.map(c => String(c.id));
+
+        const totalSubVideos = videoList.filter(video => {
+            const owner = String(video.userId || video.ownerId || '');
+            return owner && channelIds.includes(owner);
+        }).length;
+
+        if (videosCountEl) {
+            videosCountEl.textContent = totalSubVideos;
+        }
+
+        // 3. جلب الملفات العامة لجميع القنوات (دفعات 10)
+        console.log('🚀 جاري تحميل ملفات القنوات العامة...');
+
+        const BATCH_SIZE = 10;
+        const profileResults = [];
+
+        for (let i = 0; i < channelList.length; i += BATCH_SIZE) {
+            const batch = channelList.slice(i, i + BATCH_SIZE);
+            const results = await Promise.all(
+                batch.map(async sub => {
+                    const channelId = String(sub.id);
+                    try {
+                        const profileSnapshot = await database
+                            .ref(`publicProfiles/${channelId}`)
+                            .once('value');
+                        return {
+                            id: channelId,
+                            profile: profileSnapshot.val() || {}
+                        };
+                    } catch (error) {
+                        console.warn(
+                            'تعذر تحميل الملف العام للقناة:',
+                            channelId,
+                            error
+                        );
+                        return {
+                            id: channelId,
+                            profile: {}
+                        };
+                    }
+                })
+            );
+            profileResults.push(...results);
+        }
+
+        const publicProfiles = new Map(
+            profileResults.map(item => [item.id, item.profile])
+        );
+
+        console.log(
+            '✅ تم تحميل الملفات العامة:',
+            profileResults.length
+        );
+
+        // 4. تنظيف القائمة القديمة
+        channelsContainer.innerHTML = '';
+
+        // صورة الحساب الحالي من الهيدر
+        const headerImg = document.getElementById('headerAvatarImage');
+
+        const headerAvatar =
+            headerImg &&
+            headerImg.src &&
+            headerImg.src !== window.location.href &&
+            headerImg.style.display !== 'none'
+                ? headerImg.src
+                : '';
+
+        // 5. إنشاء بطاقات القنوات
+        channelList.forEach(sub => {
+
+            const channelId = String(sub.id);
+
+            const isMyChannel =
+                channelId === String(activeUser.uid);
+
+            // بيانات الملف العام
+            const publicProfile =
+                publicProfiles.get(channelId) || {};
+
+            // جميع فيديوهات هذه القناة
+            const channelVideos = videoList.filter(video => {
+                const owner = String(video.userId || video.ownerId || '');
+                return owner === channelId;
+            });
+
+            // البحث عن بيانات اسم القناة
+            const sampleVideo =
+                channelVideos.find(video => video.userName) ||
+                channelVideos[0] ||
+                null;
+
+            // البحث عن فيديو يحتوي على صورة القناة
+            const videoWithAvatar = channelVideos.find(video =>
+                validAvatar(
+                    video.userAvatar,
+                    video.channelAvatar,
+                    video.avatar,
+                    video.photoURL,
+                    video.photoUrl,
+                    video.profileImage
+                )
+            );
+
+            const channelVideosCount = channelVideos.length;
+
+            // اسم القناة
+            const channelName = validAvatar(
+                publicProfile.displayName,
+                publicProfile.name,
+                sub.name,
+                sub.channelName,
+                sampleVideo?.userName,
+                isMyChannel
+                    ? activeUser.displayName
+                    : ''
+            ) || 'قناة مشترك بها';
+
+            // صورة الحساب الحالي
+            const ownAvatar = isMyChannel
+                ? validAvatar(
+                    activeUser.photoURL,
+                    activeUser.photoUrl,
+                    activeUser.avatar,
+                    activeUser.userAvatar,
+                    activeUser.profileImage,
+                    headerAvatar
+                )
+                : '';
+
+            // صورة القناة من المصادر المختلفة
+            const avatarUrl = validAvatar(
+                publicProfile.avatar,
+                publicProfile.photoURL,
+                publicProfile.photoUrl,
+                publicProfile.userAvatar,
+                publicProfile.channelAvatar,
+                sub.avatar,
+                sub.photoURL,
+                sub.photoUrl,
+                sub.userAvatar,
+                sub.channelAvatar,
+                sub.profileImage,
+                sub.avatarUrl,
+                videoWithAvatar?.userAvatar,
+                videoWithAvatar?.channelAvatar,
+                videoWithAvatar?.avatar,
+                videoWithAvatar?.photoURL,
+                videoWithAvatar?.photoUrl,
+                videoWithAvatar?.profileImage,
+                ownAvatar
+            );
+
+            const fallbackLetter =
+                channelName.charAt(0).toUpperCase() || 'ا';
+
+            // إنشاء البطاقة
+            const channelElement = document.createElement('div');
+            channelElement.className = 'channel-item';
+
+            channelElement.onclick = () => {
+                if (typeof openChannel === 'function') {
+                    openChannel(channelId);
+                } else if (typeof showChannelPage === 'function') {
+                    showChannelPage(channelId);
+                } else {
+                    showGlobalMessage(`عرض قناة: ${channelName}`, 'info');
+                }
+            };
+
+            // عنصر صورة القناة
+            const avatarElement = document.createElement('div');
+            avatarElement.className = 'channel-avatar-circle';
+            avatarElement.dataset.userId = channelId;
+
+            setAvatar(avatarElement, avatarUrl, fallbackLetter);
+
+            // معلومات القناة
+            const infoElement = document.createElement('div');
+            infoElement.className = 'channel-info-text';
+
+            const nameElement = document.createElement('h4');
+            nameElement.textContent = channelName;
+
+            const countElement = document.createElement('p');
+            countElement.textContent = `${channelVideosCount} فيديو`;
+
+            infoElement.appendChild(nameElement);
+            infoElement.appendChild(countElement);
+
+            // زر إلغاء الاشتراك
+            const unsubscribeBtn = document.createElement('button');
+            unsubscribeBtn.className = 'unsubscribe-btn';
+            unsubscribeBtn.innerHTML = `
+                <i class="fas fa-user-minus"></i>
+                إلغاء الاشتراك
+            `;
+
+            unsubscribeBtn.onclick = event => {
+                event.stopPropagation();
+                unsubscribeFromChannel(channelId);
+            };
+
+            // تجميع البطاقة
+            channelElement.appendChild(avatarElement);
+            channelElement.appendChild(infoElement);
+            channelElement.appendChild(unsubscribeBtn);
+
+            channelsContainer.appendChild(channelElement);
+
+            // مزامنة صور القناة الأخرى الموجودة في الصفحة
+            if (avatarUrl) {
+                document.querySelectorAll(
+                    '.channel-avatar-circle[data-user-id]'
+                ).forEach(element => {
+                    if (
+                        String(element.dataset.userId) === channelId &&
+                        element !== avatarElement
+                    ) {
+                        setAvatar(element, avatarUrl, fallbackLetter);
+                    }
+                });
+            }
+
+            // سجل تشخيصي لكل قناة
+            console.log(
+                `📺 ${channelName}`,
+                {
+                    channelId,
+                    avatar: avatarUrl || 'لا توجد صورة',
+                    source: publicProfile.avatar
+                        ? 'publicProfiles'
+                        : avatarUrl
+                            ? 'مصدر احتياطي'
+                            : 'بدون صورة',
+                    videos: channelVideosCount
+                }
+            );
+        });
+
+        console.log('✅ اكتمل تحميل الاشتراكات وصور القنوات');
+
+    } catch (error) {
+
+        console.error('❌ خطأ في تحميل الاشتراكات:', error);
+
+        channelsContainer.innerHTML = `
+            <div class="empty-state"
+                 style="text-align:center;padding:40px;">
+
+                <i class="fas fa-exclamation-triangle"
+                   style="font-size:42px;margin-bottom:12px;color:#ff6b6b;">
+                </i>
+
+                <h3>تعذر تحميل الاشتراكات</h3>
+
+                <p style="color:var(--text-secondary,#aaa);">
+                    تحقق من الاتصال وقواعد صلاحيات Firebase
+                </p>
+            </div>
+        `;
+    }
+}
+
+
+// ===== إلغاء الاشتراك من بطاقة القناة =====
+async function unsubscribeFromChannel(channelId) {
+    const activeUser =
+        (typeof auth !== 'undefined' && auth.currentUser) ||
+        (typeof currentUser !== 'undefined' ? currentUser : null);
+
+    if (!activeUser || !activeUser.uid) return;
+
+    if (!confirm('هل تريد إلغاء الاشتراك من هذه القناة؟')) return;
+
+    try {
+        // ✅ حذف المفتاح من المسار الصحيح
+        await database
+            .ref(`userSubscriptions/${activeUser.uid}/${channelId}`)
+            .remove();
+
+        // إنقاص عداد المشتركين (مع validate في الـ rules يسمح بـ -1 فقط)
+        const countRef = database.ref(`users/${channelId}/subscribersCount`);
+        await countRef.transaction(count => {
+            const n = (count || 0) - 1;
+            return n < 0 ? 0 : n;
+        });
+
+        // تحديث المتغير العام
+        if (typeof userSubscriptions !== 'undefined' && Array.isArray(userSubscriptions)) {
+            const idx = userSubscriptions.indexOf(channelId);
+            if (idx > -1) userSubscriptions.splice(idx, 1);
+        }
+
+        showGlobalMessage('تم إلغاء الاشتراك بنجاح', 'success');
+        loadSubscriptionsContent();
+
+    } catch (error) {
+        console.error('خطأ في إلغاء الاشتراك:', error);
+        showGlobalMessage('حدث خطأ أثناء إلغاء الاشتراك', 'error');
+    }
+}
+
+
+// ===== دالة toggleSubscribe (لزر صفحة الفيديو) =====
+// ملاحظة: هذه النسخة للاشتراك/الإلغاء من صفحة الفيديو (بدون معامل).
+// إن كنت تنادي toggleSubscribe(channelId) من مكان آخر، استخدم unsubscribeFromChannel بدلاً.
+async function toggleSubscribe() {
+    if (!currentUser || !currentUser.uid) {
+        showGlobalMessage('يجب تسجيل الدخول للاشتراك في القنوات', 'error');
+        return;
+    }
+
+    const channelId = currentPlayingVideo && currentPlayingVideo.userId;
+    if (!channelId || typeof channelId !== 'string' || /[.#$\[\]\/]/.test(channelId)) return;
+    if (channelId === currentUser.uid) {
+        showGlobalMessage('لا يمكنك الاشتراك في قناتك الخاصة', 'info');
+        return;
+    }
+
+    const subscribeBtn = document.getElementById('subscribeBtn');
+    if (subscribeBtn) subscribeBtn.disabled = true;
+
+    const userSubsRef = database.ref(`userSubscriptions/${currentUser.uid}/${channelId}`);
+    const channelSubsCountRef = database.ref(`users/${channelId}/subscribersCount`);
+
+    try {
+        const snap = await userSubsRef.once('value');
+        const isSubscribed = snap.exists();
+
+        if (isSubscribed) {
+            const confirmed = window.confirm('هل تريد إلغاء الاشتراك في هذه القناة؟');
+            if (!confirmed) {
+                if (subscribeBtn) subscribeBtn.disabled = false;
                 return;
             }
 
-            if (!currentPlayingVideo) return;
+            await userSubsRef.remove();
 
-            const userSubsRef = database.ref('users/' + currentUser.uid + '/subscriptions');
-            const isSubscribed = userSubscriptions.includes(currentPlayingVideo.userId);
-            const subscribeBtn = document.getElementById('subscribeBtn');
+            const txResult = await channelSubsCountRef.transaction((count) => {
+                const n = (count || 0) - 1;
+                return n < 0 ? 0 : n;
+            });
 
-            if (isSubscribed) {
-
+            if (subscribeBtn) {
                 subscribeBtn.classList.remove('subscribed');
                 subscribeBtn.textContent = 'اشتراك';
-                subscribeBtn.style.background = 'var(--primary-color)';
+                subscribeBtn.style.background = 'var(--primary-color, #cc0000)';
+            }
+            if (txResult.committed) {
+                const subsDisplay = document.getElementById('channelSubscribersCount');
+                if (subsDisplay) subsDisplay.textContent = `${txResult.snapshot.val() || 0} مشترك`;
+            }
+            showGlobalMessage('تم إلغاء الاشتراك', 'info');
 
-                userSubsRef.transaction((subs) => {
-                    if (subs) {
-                        const index = subs.indexOf(currentPlayingVideo.userId);
-                        if (index > -1) {
-                            subs.splice(index, 1);
-                        }
-                    }
-                    return subs;
-                }).then(() => {
+        } else {
+            await userSubsRef.set({
+                channelId: channelId,
+                subscribedAt: firebase.database.ServerValue.TIMESTAMP
+            });
 
-                    const index = userSubscriptions.indexOf(currentPlayingVideo.userId);
-                    if (index > -1) {
-                        userSubscriptions.splice(index, 1);
-                    }
-                    showGlobalMessage('تم إلغاء الاشتراك', 'info');
-                });
+            const txResult = await channelSubsCountRef.transaction((count) => (count || 0) + 1);
 
-            } else {
-
+            if (subscribeBtn) {
                 subscribeBtn.classList.add('subscribed');
                 subscribeBtn.textContent = 'مشترك';
                 subscribeBtn.style.background = '#606060';
+            }
+            if (txResult.committed) {
+                const subsDisplay = document.getElementById('channelSubscribersCount');
+                if (subsDisplay) subsDisplay.textContent = `${txResult.snapshot.val() || 0} مشترك`;
+            }
+            showGlobalMessage('تم الاشتراك في القناة', 'success');
+        }
 
-                userSubsRef.transaction((subs) => {
-                    if (!subs) {
-                        subs = [];
-                    }
-                    if (!subs.includes(currentPlayingVideo.userId)) {
-                        subs.push(currentPlayingVideo.userId);
-                    }
-                    return subs;
-                }).then(() => {
-
-                    if (!userSubscriptions.includes(currentPlayingVideo.userId)) {
-                        userSubscriptions.push(currentPlayingVideo.userId);
-                    }
-                    showGlobalMessage('تم الاشتراك في القناة', 'success');
-                });
+        // مزامنة المتغير العام
+        if (typeof userSubscriptions !== 'undefined' && Array.isArray(userSubscriptions)) {
+            if (isSubscribed) {
+                const idx = userSubscriptions.indexOf(channelId);
+                if (idx > -1) userSubscriptions.splice(idx, 1);
+            } else if (!userSubscriptions.includes(channelId)) {
+                userSubscriptions.push(channelId);
             }
         }
+
+    } catch (error) {
+        console.error('toggleSubscribe error:', error);
+        showGlobalMessage('تعذر تحديث الاشتراك، حاول مرة أخرى', 'error');
+    } finally {
+        const btn = document.getElementById('subscribeBtn');
+        if (btn) btn.disabled = false;
+    }
+}
 
         function updateLikeCounter(videoId, newCount) {
             if (currentPlayingVideo && currentPlayingVideo.id === videoId) {
@@ -3953,105 +4473,192 @@ window.addEventListener('load', () => {
             if (!currentUser) return false;
             return currentUser.uid === comment.userId || isAdmin(userRoles);
         }
-async function toggleLike() {
-    if (!currentUser) { showGlobalMessage('يجب تسجيل الدخول للإعجاب', 'error'); return; }
+ async function toggleLike() {
+    if (!currentUser) {
+        showGlobalMessage('يجب تسجيل الدخول للإعجاب', 'error');
+        return;
+    }
     if (!currentPlayingVideo) return;
 
     const videoId = currentPlayingVideo.id;
     const videoRef = database.ref('videos/' + videoId);
     const userLikedRef = database.ref('users/' + currentUser.uid + '/likedVideos');
 
-    const isLiked = userLikedVideos.includes(videoId);
     const likeBtn = document.getElementById('likeBtn');
     const likeCountEl = document.getElementById('likeCount');
+    const dislikeBtn = document.getElementById('dislikeBtn');
+    const dislikeCountEl = document.getElementById('dislikeCount');
 
-    if (isLiked) {
-        // إلغاء الإعجاب
-        await videoRef.transaction(v => {
-            if (v) v.likes = Math.max(0, (v.likes || 0) - 1);
-            return v;
-        });
-        await userLikedRef.transaction(list => {
-            if (Array.isArray(list)) {
-                const i = list.indexOf(videoId);
-                if (i > -1) list.splice(i, 1);
-            }
-            return list || [];
-        });
-        const i = userLikedVideos.indexOf(videoId);
-        if (i > -1) userLikedVideos.splice(i, 1);
-        likeBtn.classList.remove('active');
-        likeBtn.querySelector('i').className = 'far fa-thumbs-up';
-    } else {
-        // إعجاب
-        await videoRef.transaction(v => {
-            if (v) v.likes = (v.likes || 0) + 1;
-            return v;
-        });
-        await userLikedRef.transaction(list => {
-            if (!Array.isArray(list)) list = [];
-            if (!list.includes(videoId)) list.push(videoId);
-            return list;
-        });
-        if (!userLikedVideos.includes(videoId)) userLikedVideos.push(videoId);
-        likeBtn.classList.add('active');
-        likeBtn.querySelector('i').className = 'fas fa-thumbs-up';
-
-        // إشعار لصاحب الفيديو
-        if (currentPlayingVideo.userId && currentPlayingVideo.userId !== currentUser.uid) {
-            sendNotification(currentPlayingVideo.userId, 'like',
-                `${currentUser.displayName} أعجب بفيديو "${currentPlayingVideo.title}"`,
-                videoId);
-        }
-    }
-
-    // تحديث العداد محلياً
-    const fresh = videos.find(v => v.id === videoId);
-    if (fresh) {
-        const currentLikes = (fresh.likes || 0);
-        likeCountEl.textContent = currentLikes;
-        // بما أن transaction عدّلها، نحدّث مرة أخرى من قاعدة البيانات
+    try {
+        // جلب الحالة الفعلية الحالية من قاعدة البيانات مباشرة لتجنب التضارب
         const snap = await videoRef.once('value');
-        const newLikes = snap.val()?.likes || 0;
-        likeCountEl.textContent = newLikes;
-        fresh.likes = newLikes;
-        if (currentPlayingVideo.id === videoId) currentPlayingVideo.likes = newLikes;
+        const videoData = snap.val() || {};
+        const currentLikes = Number(videoData.likes) || 0;
+        const currentDislikes = Number(videoData.dislikes) || 0;
+        const dislikesBy = videoData.dislikesBy || {};
+
+        const isLiked = userLikedVideos.includes(videoId);
+        const isDisliked = !!dislikesBy[currentUser.uid];
+
+        let newLikes = currentLikes;
+        let newDislikes = currentDislikes;
+        const updates = {};
+
+        if (isLiked) {
+            // 1. إلغاء الإعجاب
+            newLikes = Math.max(0, currentLikes - 1);
+            updates.likes = newLikes;
+
+            const updatedList = userLikedVideos.filter(id => id !== videoId);
+            await userLikedRef.set(updatedList);
+            userLikedVideos = updatedList;
+
+            if (likeBtn) {
+                likeBtn.classList.remove('active');
+                const icon = likeBtn.querySelector('i');
+                if (icon) icon.className = 'far fa-thumbs-up';
+            }
+        } else {
+            // 2. إضافة إعجاب
+            newLikes = currentLikes + 1;
+            updates.likes = newLikes;
+
+            // إذا كان المستخدم ضاغطاً على ديسلايك سابقاً، نلغي الديسلايك تلقائياً
+            if (isDisliked) {
+                newDislikes = Math.max(0, currentDislikes - 1);
+                updates.dislikes = newDislikes;
+                updates[`dislikesBy/${currentUser.uid}`] = null;
+
+                if (dislikeBtn) {
+                    dislikeBtn.classList.remove('active');
+                    const dIcon = dislikeBtn.querySelector('i');
+                    if (dIcon) dIcon.className = 'far fa-thumbs-down';
+                }
+                if (dislikeCountEl) dislikeCountEl.textContent = newDislikes;
+            }
+
+            const updatedList = [...new Set([...userLikedVideos, videoId])];
+            await userLikedRef.set(updatedList);
+            userLikedVideos = updatedList;
+
+            if (likeBtn) {
+                likeBtn.classList.add('active');
+                const icon = likeBtn.querySelector('i');
+                if (icon) icon.className = 'fas fa-thumbs-up';
+            }
+
+            // إرسال إشعار لصاحب الفيديو
+            if (currentPlayingVideo.userId && currentPlayingVideo.userId !== currentUser.uid) {
+                sendNotification(
+                    currentPlayingVideo.userId,
+                    'like',
+                    `${currentUser.displayName || 'مستخدم'} أعجب بفيديو "${currentPlayingVideo.title}"`,
+                    videoId
+                );
+            }
+        }
+
+        // تحديث قاعدة البيانات مباشرة عبر update بدلاً من transaction
+        await videoRef.update(updates);
+
+        // تحديث العداد في الواجهة والمتغيرات المحلية
+        if (likeCountEl) likeCountEl.textContent = newLikes;
+        currentPlayingVideo.likes = newLikes;
+        if (updates.dislikes !== undefined) currentPlayingVideo.dislikes = newDislikes;
+
+        const fresh = videos.find(v => v.id === videoId);
+        if (fresh) {
+            fresh.likes = newLikes;
+            if (updates.dislikes !== undefined) fresh.dislikes = newDislikes;
+        }
+    } catch (error) {
+        console.error('❌ خطأ في تحديث الإعجاب:', error);
+        showGlobalMessage('تعذر تحديث الإعجاب، تحقق من صلاحيات قاعدة البيانات', 'error');
     }
 }
 
 async function toggleDislike() {
-    if (!currentUser) { showGlobalMessage('يجب تسجيل الدخول', 'error'); return; }
+    if (!currentUser) {
+        showGlobalMessage('يجب تسجيل الدخول', 'error');
+        return;
+    }
     if (!currentPlayingVideo) return;
 
     const videoId = currentPlayingVideo.id;
     const videoRef = database.ref('videos/' + videoId);
+    const userLikedRef = database.ref('users/' + currentUser.uid + '/likedVideos');
+
     const dislikeBtn = document.getElementById('dislikeBtn');
     const dislikeCountEl = document.getElementById('dislikeCount');
+    const likeBtn = document.getElementById('likeBtn');
+    const likeCountEl = document.getElementById('likeCount');
 
-    const snap = await videoRef.once('value');
-    const video = snap.val() || {};
-    const dislikesBy = video.dislikesBy || {};
-    const alreadyDisliked = !!dislikesBy[currentUser.uid];
+    try {
+        const snap = await videoRef.once('value');
+        const videoData = snap.val() || {};
+        const currentDislikes = Number(videoData.dislikes) || 0;
+        const currentLikes = Number(videoData.likes) || 0;
+        const dislikesBy = videoData.dislikesBy || {};
 
-    await videoRef.transaction(v => {
-        if (!v) return v;
-        v.dislikesBy = v.dislikesBy || {};
+        const alreadyDisliked = !!dislikesBy[currentUser.uid];
+        const isLiked = userLikedVideos.includes(videoId);
+
+        let newDislikes = currentDislikes;
+        let newLikes = currentLikes;
+        const updates = {};
+
         if (alreadyDisliked) {
-            delete v.dislikesBy[currentUser.uid];
-            v.dislikes = Math.max(0, (v.dislikes || 0) - 1);
+            // إلغاء عدم الإعجاب
+            newDislikes = Math.max(0, currentDislikes - 1);
+            updates.dislikes = newDislikes;
+            updates[`dislikesBy/${currentUser.uid}`] = null;
         } else {
-            v.dislikesBy[currentUser.uid] = true;
-            v.dislikes = (v.dislikes || 0) + 1;
-        }
-        return v;
-    });
+            // إضافة عدم إعجاب
+            newDislikes = currentDislikes + 1;
+            updates.dislikes = newDislikes;
+            updates[`dislikesBy/${currentUser.uid}`] = true;
 
-    const newSnap = await videoRef.once('value');
-    const newDislikes = newSnap.val()?.dislikes || 0;
-    dislikeCountEl.textContent = newDislikes;
-    dislikeBtn.classList.toggle('active', !alreadyDisliked);
-    dislikeBtn.querySelector('i').className = alreadyDisliked ? 'far fa-thumbs-down' : 'fas fa-thumbs-down';
+            // إذا كان المستخدم معجباً بالفيديو سابقاً، نلغي اللايك تلقائياً
+            if (isLiked) {
+                newLikes = Math.max(0, currentLikes - 1);
+                updates.likes = newLikes;
+
+                const updatedList = userLikedVideos.filter(id => id !== videoId);
+                await userLikedRef.set(updatedList);
+                userLikedVideos = updatedList;
+
+                if (likeBtn) {
+                    likeBtn.classList.remove('active');
+                    const lIcon = likeBtn.querySelector('i');
+                    if (lIcon) lIcon.className = 'far fa-thumbs-up';
+                }
+                if (likeCountEl) likeCountEl.textContent = newLikes;
+            }
+        }
+
+        await videoRef.update(updates);
+
+        if (dislikeCountEl) dislikeCountEl.textContent = newDislikes;
+        if (dislikeBtn) {
+            dislikeBtn.classList.toggle('active', !alreadyDisliked);
+            const icon = dislikeBtn.querySelector('i');
+            if (icon) icon.className = alreadyDisliked ? 'far fa-thumbs-down' : 'fas fa-thumbs-down';
+        }
+
+        currentPlayingVideo.dislikes = newDislikes;
+        if (updates.likes !== undefined) currentPlayingVideo.likes = newLikes;
+
+        const fresh = videos.find(v => v.id === videoId);
+        if (fresh) {
+            fresh.dislikes = newDislikes;
+            if (updates.likes !== undefined) fresh.likes = newLikes;
+        }
+    } catch (error) {
+        console.error('❌ خطأ في تحديث عدم الإعجاب:', error);
+        showGlobalMessage('تعذر تحديث التفاعل', 'error');
+    }
 }
+
 
 // 2. للهاتف والتابلت (تشغيل البطاقة الظاهرة في منتصف الشاشة أثناء التمرير)
 let mobileScrollTimer = null;
@@ -4162,11 +4769,7 @@ function createTrendingVideoCard(video, filterType, rank) {
             <div class="video-details">
                 <h3 class="video-title">${video.title || 'بدون عنوان'}</h3>
                 <div class="channel-name">${video.userName || 'مستخدم'}</div>
-                <div class="video-meta">
-                    <span><i class="fas fa-${filterIcon}"></i> ${filterValue}</span>
-                    <span>•</span>
-                    <span>${formatViews(video.views || 0)} 👁</span>
-                </div>
+                
             </div>
         </div>
     `;
@@ -4290,508 +4893,6 @@ function getTimeRangeText(timeRange) {
 }
 
 
-async function loadSubscriptionsContent() {
-    const activeUser =
-        (typeof auth !== 'undefined' && auth.currentUser) ||
-        (typeof currentUser !== 'undefined' ? currentUser : null);
-
-    if (!activeUser || !activeUser.uid) return;
-
-    const channelsContainer = document.getElementById('subscriptionsChannels');
-    const countEl = document.getElementById('subscriptionsCount');
-    const videosCountEl = document.getElementById('subscriptionsVideos');
-
-    if (!channelsContainer) return;
-
-    // التحقق من روابط الصور
-    const validAvatar = (...values) => {
-        for (const value of values) {
-            if (
-                typeof value === 'string' &&
-                value.trim() !== '' &&
-                value.trim() !== 'null' &&
-                value.trim() !== 'undefined'
-            ) {
-                return value.trim();
-            }
-        }
-        return '';
-    };
-
-    // عرض صورة القناة
-    const setAvatar = (element, imageUrl, fallback) => {
-        if (!element) return;
-
-        element.replaceChildren();
-        element.style.backgroundImage = 'none';
-
-        if (!imageUrl) {
-            element.textContent = fallback;
-            return;
-        }
-
-        const img = document.createElement('img');
-
-        img.src = imageUrl;
-        img.alt = 'صورة القناة';
-
-        Object.assign(img.style, {
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            borderRadius: '50%',
-            display: 'block'
-        });
-
-        img.onerror = () => {
-            img.remove();
-            element.textContent = fallback;
-        };
-
-        element.appendChild(img);
-    };
-
-    // حالة التحميل
-    channelsContainer.innerHTML = `
-        <div class="loading" style="text-align:center;padding:40px;">
-            <div class="spinner"></div>
-            <p style="margin-top:12px;color:var(--text-secondary,#aaa);">
-                جاري تحميل القنوات...
-            </p>
-        </div>
-    `;
-
-    try {
-
-        // 1. جلب الاشتراكات الخاصة بالمستخدم الحالي
-        const snapshot = await database
-            .ref(`users/${activeUser.uid}/subscriptions`)
-            .once('value');
-
-        const rawSubs = snapshot.val();
-        let channelList = [];
-
-        // دعم المصفوفة والكائن
-        if (Array.isArray(rawSubs)) {
-
-            channelList = rawSubs
-                .filter(item => item !== null && item !== undefined)
-                .map(item => {
-
-                    if (typeof item === 'object') {
-                        return {
-                            ...item,
-                            id: item.id || item.channelId
-                        };
-                    }
-
-                    return { id: String(item) };
-                });
-
-        } else if (rawSubs && typeof rawSubs === 'object') {
-
-            channelList = Object.entries(rawSubs)
-                .filter(([key, value]) =>
-                    value !== false &&
-                    value !== null &&
-                    value !== undefined
-                )
-                .map(([key, value]) => {
-
-                    if (typeof value === 'object') {
-                        return {
-                            ...value,
-                            id: value.id || value.channelId || key
-                        };
-                    }
-
-                    return { id: key };
-                });
-        }
-
-        // إزالة المعرفات الفارغة والمكررة
-        const uniqueChannels = new Map();
-
-        channelList.forEach(sub => {
-            if (sub.id === null || sub.id === undefined) return;
-
-            const id = String(sub.id).trim();
-
-            if (id) {
-                uniqueChannels.set(id, {
-                    ...sub,
-                    id
-                });
-            }
-        });
-
-        channelList = [...uniqueChannels.values()];
-
-        if (countEl) {
-            countEl.textContent = channelList.length;
-        }
-
-        // لا توجد اشتراكات
-        if (channelList.length === 0) {
-
-            if (videosCountEl) {
-                videosCountEl.textContent = '0';
-            }
-
-            channelsContainer.innerHTML = `
-                <div class="empty-state"
-                     style="text-align:center;padding:50px 20px;">
-
-                    <i class="fas fa-users"
-                       style="font-size:48px;margin-bottom:16px;opacity:.3;color:#ff6b6b;">
-                    </i>
-
-                    <h3 style="margin-bottom:8px;">
-                        لا توجد اشتراكات حالياً
-                    </h3>
-
-                    <p style="color:var(--text-secondary,#aaa);margin-bottom:20px;">
-                        اشترك في القنوات لتظهر هنا وتتابع أحدث فيديوهاتها
-                    </p>
-
-                    <button class="filter-btn active"
-                            onclick="showPage('home-page')">
-                        <i class="fas fa-video"></i>
-                        استكشاف الفيديوهات
-                    </button>
-                </div>
-            `;
-
-            return;
-        }
-
-        // 2. الحصول على قائمة الفيديوهات
-        const videoList =
-            typeof videos !== 'undefined' && Array.isArray(videos)
-                ? videos
-                : [];
-
-        const channelIds = channelList.map(c => String(c.id));
-
-        const totalSubVideos = videoList.filter(video =>
-            channelIds.includes(String(video.userId))
-        ).length;
-
-        if (videosCountEl) {
-            videosCountEl.textContent = totalSubVideos;
-        }
-
-        // 3. جلب الملفات العامة لجميع القنوات
-        console.log('🚀 جاري تحميل ملفات القنوات العامة...');
-
-        const profileResults = await Promise.all(
-            channelList.map(async sub => {
-
-                const channelId = String(sub.id);
-
-                try {
-                    const profileSnapshot = await database
-                        .ref(`publicProfiles/${channelId}`)
-                        .once('value');
-
-                    return {
-                        id: channelId,
-                        profile: profileSnapshot.val() || {}
-                    };
-
-                } catch (error) {
-
-                    console.warn(
-                        'تعذر تحميل الملف العام للقناة:',
-                        channelId,
-                        error
-                    );
-
-                    return {
-                        id: channelId,
-                        profile: {}
-                    };
-                }
-            })
-        );
-
-        const publicProfiles = new Map(
-            profileResults.map(item => [
-                item.id,
-                item.profile
-            ])
-        );
-
-        console.log(
-            '✅ تم تحميل الملفات العامة:',
-            profileResults.length
-        );
-
-        // 4. تنظيف القائمة القديمة
-        channelsContainer.innerHTML = '';
-
-        // صورة الحساب الحالي من الهيدر
-        const headerImg = document.getElementById('headerAvatarImage');
-
-        const headerAvatar =
-            headerImg &&
-            headerImg.src &&
-            headerImg.src !== window.location.href &&
-            headerImg.style.display !== 'none'
-                ? headerImg.src
-                : '';
-
-        // 5. إنشاء بطاقات القنوات
-        channelList.forEach(sub => {
-
-            const channelId = String(sub.id);
-
-            const isMyChannel =
-                channelId === String(activeUser.uid);
-
-            // بيانات الملف العام
-            const publicProfile =
-                publicProfiles.get(channelId) || {};
-
-            // جميع فيديوهات هذه القناة
-            const channelVideos = videoList.filter(video =>
-                String(video.userId) === channelId
-            );
-
-            // البحث عن بيانات اسم القناة
-            const sampleVideo =
-                channelVideos.find(video => video.userName) ||
-                channelVideos[0] ||
-                null;
-
-            // البحث عن فيديو يحتوي على صورة القناة
-            const videoWithAvatar = channelVideos.find(video =>
-                validAvatar(
-                    video.userAvatar,
-                    video.channelAvatar,
-                    video.avatar,
-                    video.photoURL,
-                    video.photoUrl,
-                    video.profileImage
-                )
-            );
-
-            const channelVideosCount = channelVideos.length;
-
-            // اسم القناة
-            const channelName = validAvatar(
-                publicProfile.displayName,
-                publicProfile.name,
-                sub.name,
-                sub.channelName,
-                sampleVideo?.userName,
-                isMyChannel
-                    ? activeUser.displayName
-                    : ''
-            ) || 'قناة مشترك بها';
-
-            // صورة الحساب الحالي
-            const ownAvatar = isMyChannel
-                ? validAvatar(
-                    activeUser.photoURL,
-                    activeUser.photoUrl,
-                    activeUser.avatar,
-                    activeUser.userAvatar,
-                    activeUser.profileImage,
-                    headerAvatar
-                )
-                : '';
-
-            // صورة القناة من المصادر المختلفة
-            const avatarUrl = validAvatar(
-
-                // المصدر الأساسي: الملف العام في Firebase
-                publicProfile.avatar,
-                publicProfile.photoURL,
-                publicProfile.photoUrl,
-                publicProfile.userAvatar,
-                publicProfile.channelAvatar,
-
-                // بيانات الاشتراك
-                sub.avatar,
-                sub.photoURL,
-                sub.photoUrl,
-                sub.userAvatar,
-                sub.channelAvatar,
-                sub.profileImage,
-                sub.avatarUrl,
-
-                // بيانات فيديوهات القناة
-                videoWithAvatar?.userAvatar,
-                videoWithAvatar?.channelAvatar,
-                videoWithAvatar?.avatar,
-                videoWithAvatar?.photoURL,
-                videoWithAvatar?.photoUrl,
-                videoWithAvatar?.profileImage,
-
-                // صورة حسابك إذا كانت القناة قناتك
-                ownAvatar
-            );
-
-            const fallbackLetter =
-                channelName.charAt(0).toUpperCase() || 'ا';
-
-            // إنشاء البطاقة
-            const channelElement = document.createElement('div');
-
-            channelElement.className = 'channel-item';
-
-            channelElement.onclick = () => {
-                showGlobalMessage(
-                    `عرض قناة: ${channelName}`,
-                    'info'
-                );
-            };
-
-            // عنصر صورة القناة
-            const avatarElement = document.createElement('div');
-
-            avatarElement.className = 'channel-avatar-circle';
-            avatarElement.dataset.userId = channelId;
-
-            setAvatar(
-                avatarElement,
-                avatarUrl,
-                fallbackLetter
-            );
-
-            // معلومات القناة
-            const infoElement = document.createElement('div');
-
-            infoElement.className = 'channel-info-text';
-
-            const nameElement = document.createElement('h4');
-            nameElement.textContent = channelName;
-
-            const countElement = document.createElement('p');
-            countElement.textContent =
-                `${channelVideosCount} فيديو`;
-
-            infoElement.appendChild(nameElement);
-            infoElement.appendChild(countElement);
-
-            // زر إلغاء الاشتراك
-            const unsubscribeBtn = document.createElement('button');
-
-            unsubscribeBtn.className = 'unsubscribe-btn';
-
-            unsubscribeBtn.innerHTML = `
-                <i class="fas fa-user-minus"></i>
-                إلغاء الاشتراك
-            `;
-
-            unsubscribeBtn.onclick = event => {
-                event.stopPropagation();
-                toggleSubscribe(channelId);
-            };
-
-            // تجميع البطاقة
-            channelElement.appendChild(avatarElement);
-            channelElement.appendChild(infoElement);
-            channelElement.appendChild(unsubscribeBtn);
-
-            channelsContainer.appendChild(channelElement);
-
-            // مزامنة صور القناة الأخرى الموجودة في الصفحة
-            if (avatarUrl) {
-
-                document.querySelectorAll(
-                    '.channel-avatar-circle[data-user-id]'
-                ).forEach(element => {
-
-                    if (
-                        String(element.dataset.userId) === channelId &&
-                        element !== avatarElement
-                    ) {
-                        setAvatar(
-                            element,
-                            avatarUrl,
-                            fallbackLetter
-                        );
-                    }
-                });
-            }
-
-            // سجل تشخيصي لكل قناة
-            console.log(
-                `📺 ${channelName}`,
-                {
-                    channelId,
-                    avatar: avatarUrl || 'لا توجد صورة',
-                    source: publicProfile.avatar
-                        ? 'publicProfiles'
-                        : avatarUrl
-                            ? 'مصدر احتياطي'
-                            : 'بدون صورة',
-                    videos: channelVideosCount
-                }
-            );
-        });
-
-        console.log('✅ اكتمل تحميل الاشتراكات وصور القنوات');
-
-    } catch (error) {
-
-        console.error(
-            '❌ خطأ في تحميل الاشتراكات:',
-            error
-        );
-
-        channelsContainer.innerHTML = `
-            <div class="empty-state"
-                 style="text-align:center;padding:40px;">
-
-                <i class="fas fa-exclamation-triangle"
-                   style="font-size:42px;margin-bottom:12px;color:#ff6b6b;">
-                </i>
-
-                <h3>تعذر تحميل الاشتراكات</h3>
-
-                <p style="color:var(--text-secondary,#aaa);">
-                    تحقق من الاتصال وقواعد صلاحيات Firebase
-                </p>
-            </div>
-        `;
-    }
-}
-
-
-function toggleSubscribe(channelId) {
-    const activeUser = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : currentUser;
-    if (!activeUser) return;
-
-    if (!confirm('هل تريد إلغاء الاشتراك من هذه القناة؟')) return;
-
-    const subsRef = database.ref(`users/${activeUser.uid}/subscriptions`);
-    subsRef.once('value').then(snapshot => {
-        const rawSubs = snapshot.val();
-
-        if (Array.isArray(rawSubs)) {
-            const updatedList = rawSubs.filter(item => {
-                const id = typeof item === 'object' ? item.id : String(item);
-                return id !== String(channelId);
-            });
-            return subsRef.set(updatedList);
-        } else {
-            return subsRef.child(channelId).remove();
-        }
-    }).then(() => {
-        showGlobalMessage('تم إلغاء الاشتراك بنجاح', 'success');
-        if (typeof userSubscriptions !== 'undefined' && Array.isArray(userSubscriptions)) {
-            const idx = userSubscriptions.indexOf(channelId);
-            if (idx > -1) userSubscriptions.splice(idx, 1);
-        }
-        loadSubscriptionsContent();
-    }).catch(error => {
-        console.error('خطأ في إلغاء الاشتراك:', error);
-        showGlobalMessage('حدث خطأ أثناء إلغاء الاشتراك', 'error');
-    });
-}
 
  function showLibrary() {
     const activeUser = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : currentUser;
@@ -5416,4 +5517,15 @@ function getChannelAvatarUrl(sub, channelId, activeUser) {
             historyGrid.innerHTML = `<div class="empty-state"><p>حدث خطأ أثناء تحميل السجل</p></div>`;
         });
 }
+function goBack() {
+  // إذا كان هناك سجل تصفح سابق، ارجع خطوة للوراء
+  if (window.history.length > 1) {
+    window.history.back();
+  } else {
+    // إذا فُتحت الصفحة مباشرة بدون صفحة سابقة، اذهب للصفحة الرئيسية
+    window.location.href = 'YTP.html'; 
+  }
+}
+
+
 //**************//
