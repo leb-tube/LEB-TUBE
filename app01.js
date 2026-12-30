@@ -1693,6 +1693,7 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                         <p>كن أول من يضيف فيديو إلى المنصة</p>
                     </div>`;
                         return;
+                      
                     }
 
                     videos = [];
@@ -1712,6 +1713,8 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                    // بعد رسم كل البطاقات
               if (typeof autoUpdateDurations === 'function') {
               setTimeout(() => autoUpdateDurations(), 100);
+                syncSubscribeButton();
+
                }
                 })
                 .catch(error => {
@@ -2303,20 +2306,17 @@ function stopAndRemovePreview(card) {
                 });
         }
 
-   async function toggleSubscribe() {
-    // 0. تحقق من وجود المستخدم
+async function toggleSubscribe() {
     if (!currentUser || !currentUser.uid) {
         showGlobalMessage('يجب تسجيل الدخول للاشتراك في القنوات', 'error');
         return;
     }
 
-    // 1. تحقق من صحة channelId
     const channelId = currentPlayingVideo && currentPlayingVideo.userId;
     if (!channelId || typeof channelId !== 'string' || /[.#$\[\]\/]/.test(channelId)) {
         return;
     }
 
-    // 2. منع الاشتراك في القناة الخاصة
     if (channelId === currentUser.uid) {
         showGlobalMessage('لا يمكنك الاشتراك في قناتك الخاصة', 'info');
         return;
@@ -2325,28 +2325,41 @@ function stopAndRemovePreview(card) {
     const subscribeBtn = document.getElementById('subscribeBtn');
     if (subscribeBtn) subscribeBtn.disabled = true;
 
-    // مراجع Firebase — الاشتراكات كـ map: users/{uid}/subscriptions/{channelId}: true
     const userSubsRef = database.ref(`users/${currentUser.uid}/subscriptions`);
     const channelSubsCountRef = database.ref(`users/${channelId}/subscribersCount`);
 
     try {
-        // 3. قراءة قائمة الاشتراكات الحالية (كـ map)
+        // قراءة الحالة الحالية (تدعم map الجديد والمصفوفة القديمة)
         const snap = await userSubsRef.once('value');
-        const subsMap = snap.val() || {};
+        const raw = snap.val() || {};
+        let subsMap = {};
+        if (Array.isArray(raw)) {
+            raw.forEach((id) => { if (id) subsMap[id] = true; });
+        } else {
+            Object.keys(raw).forEach((k) => {
+                const v = raw[k];
+                if (v === true) subsMap[k] = true;
+                else if (typeof v === 'string') subsMap[v] = true;
+            });
+        }
         const isSubscribed = subsMap[channelId] === true;
 
+        // ===== تأكيد قبل إلغاء الاشتراك =====
         if (isSubscribed) {
-            // ===== إلغاء الاشتراك =====
-            // إزالة المفتاح فقط — لا نكتب فوق بقية الاشتراكات (يحل الـ race)
+            const confirmed = window.confirm('هل تريد إلغاء الاشتراك في هذه القناة؟');
+            if (!confirmed) {
+                if (subscribeBtn) subscribeBtn.disabled = false;
+                return;
+            }
+
             await userSubsRef.child(channelId).remove();
 
-            // إنقاص العداد ذرّياً
             const txResult = await channelSubsCountRef.transaction((count) => {
                 const n = (count || 0) - 1;
                 return n < 0 ? 0 : n;
             });
 
-            // تحديث الواجهة
+            // الزر يعود إلى "اشتراك"
             if (subscribeBtn) {
                 subscribeBtn.classList.remove('subscribed');
                 subscribeBtn.textContent = 'اشتراك';
@@ -2354,21 +2367,17 @@ function stopAndRemovePreview(card) {
             }
             if (txResult.committed) {
                 const subsDisplay = document.getElementById('channelSubscribersCount');
-                if (subsDisplay) {
-                    subsDisplay.textContent = `${txResult.snapshot.val() || 0} مشترك`;
-                }
+                if (subsDisplay) subsDisplay.textContent = `${txResult.snapshot.val() || 0} مشترك`;
             }
             showGlobalMessage('تم إلغاء الاشتراك', 'info');
 
         } else {
-            // ===== إضافة الاشتراك =====
-            // كتابة المفتاح فقط — لا نكتب فوق بقية الاشتراكات
+            // ===== اشتراك جديد =====
             await userSubsRef.child(channelId).set(true);
 
-            // زيادة العداد ذرّياً
             const txResult = await channelSubsCountRef.transaction((count) => (count || 0) + 1);
 
-            // تحديث الواجهة
+            // الزر يتحول إلى "مشترك"
             if (subscribeBtn) {
                 subscribeBtn.classList.add('subscribed');
                 subscribeBtn.textContent = 'مشترك';
@@ -2376,15 +2385,12 @@ function stopAndRemovePreview(card) {
             }
             if (txResult.committed) {
                 const subsDisplay = document.getElementById('channelSubscribersCount');
-                if (subsDisplay) {
-                    subsDisplay.textContent = `${txResult.snapshot.val() || 0} مشترك`;
-                }
+                if (subsDisplay) subsDisplay.textContent = `${txResult.snapshot.val() || 0} مشترك`;
             }
             showGlobalMessage('تم الاشتراك في القناة', 'success');
         }
 
-        // 4. مزامنة المتغير العام userSubscriptions (اختياري لكن مفيد)
-        // نحافظ على شكل المصفوفة للتوافق مع بقية الكود الذي قد يقرأها
+        // مزامنة المتغير العام
         if (Array.isArray(userSubscriptions)) {
             if (isSubscribed) {
                 userSubscriptions = userSubscriptions.filter((id) => id !== channelId);
@@ -2392,23 +2398,70 @@ function stopAndRemovePreview(card) {
                 userSubscriptions.push(channelId);
             }
         } else {
-            // لو كان المتغير object/map في مكان آخر
-            const fresh = await userSubsRef.once('value');
-            userSubscriptions = Object.keys(fresh.val() || {});
+            userSubscriptions = Object.keys(subsMap).filter((k) => k !== channelId || !isSubscribed);
         }
 
     } catch (error) {
         console.error('toggleSubscribe error:', error);
-        // رسالة عامة للمستخدم (لا نكشف تفاصيل Firebase)
         showGlobalMessage('تعذر تحديث الاشتراك، حاول مرة أخرى', 'error');
     } finally {
-        // إعادة جلب الزر في حال أُعيد إنشاؤه أثناء العملية
         const btn = document.getElementById('subscribeBtn');
         if (btn) btn.disabled = false;
     }
 }
+/**
+ * تُستدعى عند فتح فيديو لتحديث حالة زر الاشتراك
+ * حسب اشتراك المستخدم الفعلي في القناة
+ */
+async function syncSubscribeButton() {
+    const subscribeBtn = document.getElementById('subscribeBtn');
+    if (!subscribeBtn) return;
 
+    if (!currentUser || !currentUser.uid) {
+        subscribeBtn.classList.remove('subscribed');
+        subscribeBtn.textContent = 'اشتراك';
+        subscribeBtn.style.background = 'var(--primary-color, #cc0000)';
+        return;
+    }
 
+    const channelId = currentPlayingVideo && currentPlayingVideo.userId;
+    if (!channelId) return;
+
+    // لا تظهر زر اشتراك للقناة الخاصة
+    if (channelId === currentUser.uid) {
+        subscribeBtn.style.display = 'none';
+        return;
+    }
+    subscribeBtn.style.display = '';
+
+    try {
+        const snap = await database.ref(`users/${currentUser.uid}/subscriptions`).once('value');
+        const raw = snap.val() || {};
+        let subsMap = {};
+        if (Array.isArray(raw)) {
+            raw.forEach((id) => { if (id) subsMap[id] = true; });
+        } else {
+            Object.keys(raw).forEach((k) => {
+                const v = raw[k];
+                if (v === true) subsMap[k] = true;
+                else if (typeof v === 'string') subsMap[v] = true;
+            });
+        }
+
+        const isSubscribed = subsMap[channelId] === true;
+        if (isSubscribed) {
+            subscribeBtn.classList.add('subscribed');
+            subscribeBtn.textContent = 'مشترك';
+            subscribeBtn.style.background = '#606060';
+        } else {
+            subscribeBtn.classList.remove('subscribed');
+            subscribeBtn.textContent = 'اشتراك';
+            subscribeBtn.style.background = 'var(--primary-color, #cc0000)';
+        }
+    } catch (error) {
+        console.error('syncSubscribeButton error:', error);
+    }
+}
         function updateLikeCounter(videoId, newCount) {
             if (currentPlayingVideo && currentPlayingVideo.id === videoId) {
                 const likeCount = document.getElementById('likeCount');
