@@ -3347,3 +3347,39 @@ body:has(.sidebar:not(.collapsed)) .page {
         grid-template-columns: 1fr;
     }
 }
+
+.main-content,
+#app-content,
+.content-wrapper,
+main,
+#my-videos-page {
+    margin-inline-start: var(--sidebar-expanded);
+    transition: margin-inline-start .22s ease;
+}
+
+/* لما السلايد بار مطوي */
+body:has(.sidebar.collapsed) .main-content,
+body:has(.sidebar.collapsed) #app-content,
+body:has(.sidebar.collapsed) .content-wrapper,
+body:has(.sidebar.collapsed) main,
+body:has(.sidebar.collapsed) #my-videos-page {
+    margin-inline-start: var(--sidebar-collapsed);
+}
+
+/* ===== الشبكة ===== */
+.video-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px;
+}
+
+/* على الموبايل: السلايد بار overlay */
+@media (max-width: 768px) {
+    .main-content,
+    #app-content,
+    .content-wrapper,
+    main,
+    #my-videos-page {
+        margin-inline-start: 0 !important;
+    }
+}
