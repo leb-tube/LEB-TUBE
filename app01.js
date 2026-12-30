@@ -4039,73 +4039,150 @@ async function loginUser() {
                 }
             }
         }
+function detectVideoPlatform(url) {
+    if (!url) return null;
+    url = url.trim();
 
-       async function fetchVideoInfo() {
+    // YouTube
+    const ytRegex = /^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+    if (ytRegex.test(url)) {
+        const match = url.match(/(?:v=|\/embed\/|\/shorts\/|\/live\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+        return { platform: 'youtube', id: match ? match[1] : null };
+    }
+
+    // Cloudinary
+    if (/res\.cloudinary\.com|cloudinary\.com/.test(url)) {
+        return { platform: 'cloudinary', id: null };
+    }
+
+    // Vimeo
+    const vimeoRegex = /vimeo\.com\/(?:video\/)?(\d+)/;
+    if (vimeoRegex.test(url)) {
+        const m = url.match(vimeoRegex);
+        return { platform: 'vimeo', id: m ? m[1] : null };
+    }
+
+    // TikTok
+    if (/tiktok\.com/.test(url)) {
+        return { platform: 'tiktok', id: null };
+    }
+
+    // Facebook
+    if (/facebook\.com|fb\.watch/.test(url)) {
+        return { platform: 'facebook', id: null };
+    }
+
+    // Direct video file
+    if (/\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url)) {
+        return { platform: 'direct', id: null };
+    }
+
+    return { platform: 'unknown', id: null };
+}
+     async function fetchVideoInfo() {
     const url = document.getElementById('videoUrl').value.trim();
     const fetchBtn = document.getElementById('fetchInfoBtn');
     const originalText = fetchBtn.innerHTML;
 
     if (!url) {
-        showMessage('addVideoMessage', 'يرجى إدخال رابط YouTube أولاً', 'error');
+        showMessage('addVideoMessage', 'يرجى إدخال رابط الفيديو أولاً', 'error');
         return;
     }
 
-    // استخراج معرف الفيديو من رابط YouTube
-    let videoId = null;
-    if (url.includes('youtube.com/watch?v=')) {
-        videoId = url.split('v=')[1]?.split('&')[0];
-    } else if (url.includes('youtu.be/')) {
-        videoId = url.split('youtu.be/')[1]?.split('?')[0];
-    }
+    const info = detectVideoPlatform(url);
 
-    if (!videoId) {
-        showMessage('addVideoMessage', 'رابط YouTube غير صالح', 'error');
+    if (!info || info.platform === 'unknown') {
+        showMessage('addVideoMessage', 'الرابط غير مدعوم. استخدم YouTube, Vimeo, Cloudinary, TikTok, Facebook, أو رابط MP4 مباشر.', 'error');
         return;
     }
 
     try {
-        // عرض حالة التحميل
         fetchBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الجلب...';
         fetchBtn.disabled = true;
 
-        // استخدام YouTube oEmbed API للحصول على المعلومات الأساسية
-        const oEmbedUrl = `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`;
-        
-        const response = await fetch(oEmbedUrl);
-        
-        if (!response.ok) {
-            throw new Error('لم يتم العثور على الفيديو');
+        let title = '';
+        let author = '';
+
+        switch (info.platform) {
+            case 'youtube': {
+                const oEmbedUrl = `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${info.id}&format=json`;
+                const res = await fetch(oEmbedUrl);
+                if (!res.ok) throw new Error('لم يتم العثور على الفيديو');
+                const data = await res.json();
+                title = data.title || '';
+                author = data.author_name || '';
+                break;
+            }
+
+            case 'vimeo': {
+                const oEmbedUrl = `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(url)}`;
+                const res = await fetch(oEmbedUrl);
+                if (!res.ok) throw new Error('لم يتم العثور على فيديو Vimeo');
+                const data = await res.json();
+                title = data.title || '';
+                author = data.author_name || '';
+                break;
+            }
+
+            case 'tiktok': {
+                // oEmbed الرسمي من TikTok
+                const oEmbedUrl = `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`;
+                const res = await fetch(oEmbedUrl);
+                if (!res.ok) throw new Error('لم يتم العثور على فيديو TikTok');
+                const data = await res.json();
+                title = data.title || '';
+                author = data.author_name || '';
+                break;
+            }
+
+            case 'facebook': {
+                // Facebook oEmbed يتطلب Access Token، لذلك نعتمد على الرابط فقط
+                title = 'فيديو Facebook';
+                author = '';
+                break;
+            }
+
+            case 'cloudinary': {
+                // Cloudinary لا يوفر oEmbed عاماً. يمكن استخراج اسم الملف من الرابط
+                const fileName = url.split('/').pop().split('?')[0].replace(/\.[^.]+$/, '');
+                title = decodeURIComponent(fileName || 'فيديو Cloudinary');
+                author = '';
+                break;
+            }
+
+            case 'direct': {
+                const fileName = url.split('/').pop().split('?')[0].replace(/\.[^.]+$/, '');
+                title = decodeURIComponent(fileName || 'فيديو');
+                author = '';
+                break;
+            }
         }
 
-        const data = await response.json();
-        
-        // تعبئة الحقول بالمعلومات المستخرجة
-        document.getElementById('videoTitle').value = data.title || '';
- document.getElementById('videoDescription').value = data.author_name ? `بواسطة: ${data.author_name}` : '';
-        
+        document.getElementById('videoTitle').value = title;
+        document.getElementById('videoDescription').value = author ? `بواسطة: ${author}` : '';
+
         showMessage('addVideoMessage', 'تم جلب معلومات الفيديو بنجاح!', 'success');
-        
+
     } catch (error) {
         console.error('❌ خطأ في جلب معلومات الفيديو:', error);
-        
-        // محاولة بديلة باستخدام iframe
-        try {
-            await fetchVideoInfoAlternative(videoId);
-        } catch (altError) {
-            showMessage('addVideoMessage', 'تعذر جلب معلومات الفيديو تلقائياً. يرجى ملء البيانات يدوياً.', 'error');
-        }
+        showMessage('addVideoMessage', 'تعذر جلب معلومات الفيديو تلقائياً. يرجى ملء البيانات يدوياً.', 'error');
     } finally {
-        // إعادة تعيين حالة الزر
         fetchBtn.innerHTML = originalText;
         fetchBtn.disabled = false;
     }
 }
 
         
-        function isValidYouTubeUrl(url) {
-            const youtubeRegex = /^(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
-            return youtubeRegex.test(url);
-        }
+function isValidVideoUrl(url) {
+    const info = detectVideoPlatform(url);
+    return info && info.platform !== 'unknown';
+}
+
+// للتوافق مع الكود القديم
+function isValidYouTubeUrl(url) {
+    const info = detectVideoPlatform(url);
+    return info && info.platform === 'youtube' && !!info.id;
+}
 
         document.getElementById('videoUrl').addEventListener('keypress', function(e) {
             if (e.key === 'Enter') {
