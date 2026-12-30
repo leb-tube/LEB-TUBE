@@ -2304,83 +2304,107 @@ function stopAndRemovePreview(card) {
         }
 
    async function toggleSubscribe() {
-    if (!currentUser) {
+    // 0. تحقق من وجود المستخدم
+    if (!currentUser || !currentUser.uid) {
         showGlobalMessage('يجب تسجيل الدخول للاشتراك في القنوات', 'error');
         return;
     }
 
-    if (!currentPlayingVideo || !currentPlayingVideo.userId) return;
+    // 1. تحقق من صحة channelId
+    const channelId = currentPlayingVideo && currentPlayingVideo.userId;
+    if (!channelId || typeof channelId !== 'string' || /[.#$\[\]\/]/.test(channelId)) {
+        return;
+    }
 
-    const channelId = currentPlayingVideo.userId;
-
-    // 1. منع المستخدم من الاشتراك في قناته الخاصة
+    // 2. منع الاشتراك في القناة الخاصة
     if (channelId === currentUser.uid) {
         showGlobalMessage('لا يمكنك الاشتراك في قناتك الخاصة', 'info');
         return;
     }
 
     const subscribeBtn = document.getElementById('subscribeBtn');
-    if (subscribeBtn) subscribeBtn.disabled = true; // منع النقر المزدوج أثناء الحفظ
+    if (subscribeBtn) subscribeBtn.disabled = true;
 
+    // مراجع Firebase — الاشتراكات كـ map: users/{uid}/subscriptions/{channelId}: true
     const userSubsRef = database.ref(`users/${currentUser.uid}/subscriptions`);
     const channelSubsCountRef = database.ref(`users/${channelId}/subscribersCount`);
-    const isSubscribed = Array.isArray(userSubscriptions) && userSubscriptions.includes(channelId);
 
     try {
-        // جلب القائمة الحالية بأمان وتحويلها لمصفوفة حتى لو رجعت ككائن من Firebase
+        // 3. قراءة قائمة الاشتراكات الحالية (كـ map)
         const snap = await userSubsRef.once('value');
-        const rawVal = snap.val();
-        let currentSubs = Array.isArray(rawVal)
-            ? [...rawVal]
-            : rawVal && typeof rawVal === 'object'
-                ? Object.values(rawVal)
-                : [];
+        const subsMap = snap.val() || {};
+        const isSubscribed = subsMap[channelId] === true;
 
         if (isSubscribed) {
-            // إلغاء الاشتراك
-            currentSubs = currentSubs.filter((id) => id !== channelId);
-            await userSubsRef.set(currentSubs);
+            // ===== إلغاء الاشتراك =====
+            // إزالة المفتاح فقط — لا نكتب فوق بقية الاشتراكات (يحل الـ race)
+            await userSubsRef.child(channelId).remove();
 
-            // إنقاص عداد المشتركين للقناة بأمان
-            await channelSubsCountRef.transaction((count) => Math.max(0, (count || 0) - 1));
+            // إنقاص العداد ذرّياً
+            const txResult = await channelSubsCountRef.transaction((count) => {
+                const n = (count || 0) - 1;
+                return n < 0 ? 0 : n;
+            });
 
-            userSubscriptions = currentSubs;
+            // تحديث الواجهة
             if (subscribeBtn) {
                 subscribeBtn.classList.remove('subscribed');
                 subscribeBtn.textContent = 'اشتراك';
                 subscribeBtn.style.background = 'var(--primary-color, #cc0000)';
             }
-            showGlobalMessage('تم إلغاء الاشتراك', 'info');
-        } else {
-            // إضافة الاشتراك
-            if (!currentSubs.includes(channelId)) {
-                currentSubs.push(channelId);
+            if (txResult.committed) {
+                const subsDisplay = document.getElementById('channelSubscribersCount');
+                if (subsDisplay) {
+                    subsDisplay.textContent = `${txResult.snapshot.val() || 0} مشترك`;
+                }
             }
-            await userSubsRef.set(currentSubs);
+            showGlobalMessage('تم إلغاء الاشتراك', 'info');
 
-            // زيادة عداد المشتركين للقناة
-            await channelSubsCountRef.transaction((count) => (count || 0) + 1);
+        } else {
+            // ===== إضافة الاشتراك =====
+            // كتابة المفتاح فقط — لا نكتب فوق بقية الاشتراكات
+            await userSubsRef.child(channelId).set(true);
 
-            userSubscriptions = currentSubs;
+            // زيادة العداد ذرّياً
+            const txResult = await channelSubsCountRef.transaction((count) => (count || 0) + 1);
+
+            // تحديث الواجهة
             if (subscribeBtn) {
                 subscribeBtn.classList.add('subscribed');
                 subscribeBtn.textContent = 'مشترك';
                 subscribeBtn.style.background = '#606060';
             }
+            if (txResult.committed) {
+                const subsDisplay = document.getElementById('channelSubscribersCount');
+                if (subsDisplay) {
+                    subsDisplay.textContent = `${txResult.snapshot.val() || 0} مشترك`;
+                }
+            }
             showGlobalMessage('تم الاشتراك في القناة', 'success');
         }
 
-        // تحديث رقم المشتركين المعروض في صفحة الفيديو فوراً
-        const subsDisplay = document.getElementById('channelSubscribersCount');
-        if (subsDisplay) {
-            const updatedCountSnap = await channelSubsCountRef.once('value');
-            subsDisplay.textContent = `${updatedCountSnap.val() || 0} مشترك`;
+        // 4. مزامنة المتغير العام userSubscriptions (اختياري لكن مفيد)
+        // نحافظ على شكل المصفوفة للتوافق مع بقية الكود الذي قد يقرأها
+        if (Array.isArray(userSubscriptions)) {
+            if (isSubscribed) {
+                userSubscriptions = userSubscriptions.filter((id) => id !== channelId);
+            } else if (!userSubscriptions.includes(channelId)) {
+                userSubscriptions.push(channelId);
+            }
+        } else {
+            // لو كان المتغير object/map في مكان آخر
+            const fresh = await userSubsRef.once('value');
+            userSubscriptions = Object.keys(fresh.val() || {});
         }
+
     } catch (error) {
         console.error('toggleSubscribe error:', error);
-        showGlobalMessage('تعذر تحديث الاشتراك: ' + error.message, 'error');
+        // رسالة عامة للمستخدم (لا نكشف تفاصيل Firebase)
+        showGlobalMessage('تعذر تحديث الاشتراك، حاول مرة أخرى', 'error');
     } finally {
-        if (subscribeBtn) subscribeBtn.disabled = false;
+        // إعادة جلب الزر في حال أُعيد إنشاؤه أثناء العملية
+        const btn = document.getElementById('subscribeBtn');
+        if (btn) btn.disabled = false;
     }
 }
 
