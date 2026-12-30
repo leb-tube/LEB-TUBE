@@ -3383,3 +3383,19 @@ body:has(.sidebar.collapsed) #my-videos-page {
         margin-inline-start: 0 !important;
     }
 }
+#liked-videos-page {
+    margin-inline-start: var(--sidebar-expanded);
+    transition: margin-inline-start .22s ease;
+}
+
+/* لما السلايد بار مطوي */
+body:has(.sidebar.collapsed) #liked-videos-page {
+    margin-inline-start: var(--sidebar-collapsed);
+}
+
+/* على الموبايل: السلايد بار overlay */
+@media (max-width: 768px) {
+    #liked-videos-page {
+        margin-inline-start: 0 !important;
+    }
+}
