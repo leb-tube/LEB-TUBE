@@ -5517,4 +5517,14 @@ function getChannelAvatarUrl(sub, channelId, activeUser) {
             historyGrid.innerHTML = `<div class="empty-state"><p>حدث خطأ أثناء تحميل السجل</p></div>`;
         });
 }
+function goBack() {
+  // Check if there is a previous page within the current session history
+  if (window.history.length > 1 && document.referrer.includes(window.location.host)) {
+    window.history.back();
+  } else {
+    // Fallback to your home page if opened directly
+    window.location.href = 'YTP.html'; 
+  }
+}
+
 //**************//
