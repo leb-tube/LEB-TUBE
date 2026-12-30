@@ -4,35 +4,47 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Permissions-Policy" content="autoplay=*, encrypted-media=*, accelerometer=*, gyroscope=*, picture-in-picture=*, clipboard-write=*">
-    <title>LEB-TUBE - منصة الفيديوهات العربية</title>
+    <title>Y-TUBE</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://youtube.com">
 <link rel="preconnect" href="https://ytimg.com">
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
- <link rel="stylesheet" href="https://cloudflare.com">
 <link rel="stylesheet" href="style.css">
-<script src="youtube-durations.js"></script>
-<script>
-  // يملأ الكاش + يقرأ الموجود + يراقب الجديد تلقائياً
-  YTDurations.auto();
 
-  // أو عند الحاجة فقط:
-  // YTDurations.readAll();
-</script>
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Y-TUBE">
+<meta property="og:title" content="Y-TUBE - Your World of Videos">
+<meta property="og:description" content="Y-TUBE - شاهد واستمتع بمقاطع الفيديو المفضلة لديك.">
+<meta property="og:url" content="https://leb-tube.github.io/LEB-TUBE/YTP">
+<meta property="og:image" content="https://raw.githubusercontent.com/leb-tube/LEB-TUBE/main/YTP.png">
+<meta property="og:image:secure_url" content="https://raw.githubusercontent.com/leb-tube/LEB-TUBE/main/YTP.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Y-TUBE - Your World of Videos">
+
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Y-TUBE - Your World of Videos">
+<meta name="twitter:description" content="شاهد واستمتع بمقاطع الفيديو المفضلة لديك على Y-TUBE.">
+<meta name="twitter:image" content="https://raw.githubusercontent.com/leb-tube/LEB-TUBE/main/YTP.png">
+
 </head>
 
 <body>
 
     <header class="main-header">
-        <div class="header-left">
-            <button class="icon-btn" onclick="toggleSidebar()">
-                <i class="fas fa-bars"></i>
-            </button>
-            <a href="#" class="logo" onclick="showPage('home-page')">
-                <i class="fab fa-youtube"></i>
-                <span>LEB-TUBE</span>
-            </a>
-        </div>
+     <div class="header-left">
+    <button class="icon-btn" onclick="toggleSidebar()">
+        <i class="fas fa-bars"></i>
+    </button>
+
+    <a href="#" class="logo" onclick="showPage('home-page'); return false;">
+        <img src="logo.svg" alt="Y-TUBE Logo">
+        
+    </a>
+</div>
 
         <div class="search-container">
     <div class="search-box">
@@ -189,7 +201,7 @@
         <div class="auth-container">
             <div class="auth-box">
                 <div class="auth-header">
-                    <h1><i class="fab fa-youtube"></i> LEB-TUBE</h1>
+                    <h1><i class="fab fa-youtube"></i> Y-TUBE</h1>
                     <p>تسجيل الدخول إلى حسابك</p>
                 </div>
 
@@ -224,7 +236,7 @@
         <div class="auth-container">
             <div class="auth-box">
                 <div class="auth-header">
-                    <h1><i class="fab fa-youtube"></i> LEB-TUBE</h1>
+                    <h1><i class="fab fa-youtube"></i> Y-TUBE</h1>
                     <p>أنشئ حسابك الجديد</p>
                 </div>
 
@@ -384,28 +396,7 @@
             <span>الفيديوهات التي أعجبتني</span>
         </div>
 
-        <div class="sidebar-divider"></div>
-
-        <h3 style="padding: 8px 24px; font-size: 14px; color: var(--light-text-secondary);">الاشتراكات</h3>
-        <div class="sidebar-item">
-            <div class="channel-avatar">ب</div>
-            <span>قناة البرمجة</span>
-        </div>
-        <div class="sidebar-item">
-            <div class="channel-avatar">ت</div>
-            <span>تكنولوجيا ويب</span>
-        </div>
-        <div class="sidebar-item">
-            <div class="channel-avatar">م</div>
-            <span>مطور ويب</span>
-        </div>
-
-        <div class="sidebar-divider"></div>
-
-        <h3 style="padding: 8px 24px; font-size: 14px; color: var(--light-text-secondary);">التصنيفات</h3>
-        <div id="sidebarCategories">
-
-        </div>
+     
     </aside>
 
 
@@ -458,9 +449,9 @@
 <!-- صفحة الاشتراكات -->
 <div id="subscriptions-page" class="page">
     <div class="page-header">
-        <button class="back-btn" onclick="goBack(); return false;">
-            <i class="fas fa-arrow-right"></i>
-        </button>
+         <button class="back-btn" onclick="showPage('home-page'); return false;">
+                <i class="fas fa-arrow-right"></i>
+            </button>
         <h1>
             <i class="fas fa-users" style="color: #ff6b6b;"></i>
             قنواتي المشترك فيها
@@ -493,7 +484,7 @@
 <!-- ========== صفحة المكتبة ========== -->
 <div id="Maktaba-page" class="page">
     <div class="container">
-        <div class="logo">LEB-TUBE</div>
+        <div class="logo">Y-TUBE</div>
         <h1>مكتبتي - لوحة تحكم الفيديو</h1>
         <div class="small">عرض إحصائيات القناة، الأرباح، وإدارة المحتوى</div>
 
@@ -593,7 +584,7 @@
             <div class="video-player-header">
  <div class="video-player-title" id="playerTitle"><a href="#" class="logo" onclick="showPage('home-page')">
                 <i class="fab fa-youtube"></i>
-                <span>LEB-TUBE</span>
+                <span>Y-TUBE</span>
             </a></div>
 
                 </div>
@@ -612,11 +603,9 @@
             <div class="video-player-main">
                 <div class="video-player-content">
                     <div class="video-iframe-container" id="videoIframeContainer">
-    <iframe class="video-iframe" id="videoIframe" src="about:blank" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen title="مشغل فيديو" referrerpolicy="strict-origin-when-cross-origin">
-    </iframe>
-    <video class="video-iframe" id="cloudinaryPlayer" controls playsinline style="display: none;"></video>
-</div>
-
+                        <iframe class="video-iframe" id="videoIframe" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen title="مشغل فيديو" referrerpolicy="strict-origin-when-cross-origin">
+                        </iframe>
+                    </div>
                     <div class="video-player-info">
                         <h1 class="video-player-title-large" id="videoTitlelarge">عنوان الفيديو</h1>
                         <div class="video-player-stats">
@@ -641,7 +630,9 @@
                             </div>
                         </div>
                         <div class="channel-info">
-                            <div class="channel-avatar-large" id="channelAvatar">C</div>
+                       <div id="channelAvatar"
+                       class="channel-avatar-large"
+                       data-user-id="">ا</div>
                             <div class="channel-details">
                                 <div class="channel-name-large" id="channelName">اسم القناة</div>
                                 <div class="channel-subs" id="channelSubs">1.2M مشترك</div>
@@ -653,16 +644,42 @@
                         </div>
 
 
-                        <div class="comments-section">
-                            <div class="comments-header">التعليقات</div>
-                            <div class="comment-form">
-                                <input type="text" class="comment-input" id="commentInput" placeholder="أضف تعليقاً...">
-                                <button class="comment-submit" onclick="addComment()">تعليق</button>
-                            </div>
-                            <div class="comments-list" id="commentsList">
+                       
+<div class="comments-section">
 
-                            </div>
-                        </div>
+    <div class="comments-header">
+        <span>التعليقات</span>
+
+        <button
+            type="button"
+            id="commentsToggleBtn"
+            onclick="toggleComments()"
+            aria-expanded="true"
+            aria-controls="commentsContent">
+            إخفاء
+        </button>
+    </div>
+
+    <div id="commentsContent">
+
+        <div class="comment-form">
+            <input
+                type="text"
+                class="comment-input"
+                id="commentInput"
+                placeholder="أضف تعليقاً...">
+
+            <button class="comment-submit" onclick="addComment()">
+                تعليق
+            </button>
+        </div>
+
+        <div class="comments-list" id="commentsList"></div>
+
+    </div>
+
+</div>
+
                     </div>
                 </div>
                 <div class="video-player-sidebar">
@@ -695,7 +712,7 @@
         const storage = firebase.storage();
 </script>
 
-  <script src="app.js"></script>
+  <script src="app01.js"></script>
 
 </body>
 
