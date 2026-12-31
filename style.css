@@ -81,7 +81,7 @@ img { display: block; max-width: 100%; }
 /* ضبط صورة الـ SVG أو IMG داخل اللوغو */
 .logo img,
 .logo svg {
-  height: 20px;      
+  height: 25px;      
   width: auto;       
   max-width: 130px;  
   display: block;
@@ -90,7 +90,7 @@ img { display: block; max-width: 100%; }
 
 .logo i {
   color: var(--accent);
-  font-size: 20px;
+  font-size: 25px;
 }
 
 
