@@ -3202,66 +3202,96 @@ async function toggleSubscribe() {
             let thumbnail = '';
             let videoId = info.id || '';
 
-            switch (info.platform) {
-                case 'cloudinary': {
-                    const parsed = parseCloudinaryUrl(url);
-                    if (!parsed) {
-                        throw new Error('رابط Cloudinary غير صالح. يجب أن يكون بالشكل: https://res.cloudinary.com/{cloud}/video/upload/...');
-                    }
-                    if (parsed.resourceType !== 'video') {
-                        throw new Error('الرابط ليس لفيديو Cloudinary');
-                    }
+          switch (info.platform) {
+    case 'cloudinary': {
+        const parsed = parseCloudinaryUrl(url);
+        if (!parsed) {
+            throw new Error('رابط Cloudinary غير صالح. يجب أن يكون بالشكل: https://res.cloudinary.com/{cloud}/video/upload/...');
+        }
+        if (parsed.resourceType !== 'video') {
+            throw new Error('الرابط ليس لفيديو Cloudinary');
+        }
 
-                    videoData.url = parsed.rawUrl;
-                    videoData.videoId = parsed.publicId;
-                    videoData.thumbnail = `https://res.cloudinary.com/${parsed.cloudName}/video/upload/so_0,w_1280/${parsed.version ? `v${parsed.version}/` : ''}${parsed.publicId}.jpg`;
-                    videoData.resourceType = 'video';
-                    videoData.cloudinaryCloud = parsed.cloudName;
-                    videoData.cloudinaryVersion = parsed.version;
+        videoData.url = parsed.rawUrl;
+        videoData.videoId = parsed.publicId;
+        videoData.thumbnail = `https://res.cloudinary.com/${parsed.cloudName}/video/upload/so_0,w_1280/${parsed.version ? `v${parsed.version}/` : ''}${parsed.publicId}.jpg`;
+        videoData.resourceType = 'video';
+        videoData.cloudinaryCloud = parsed.cloudName;
+        videoData.cloudinaryVersion = parsed.version;
 
-                    // جلب المدة
-                    const duration = await getVideoDuration(parsed.rawUrl).catch(() => null);
-                    if (duration) {
-                        videoData.duration = `${Math.floor(duration / 60)}:${String(Math.floor(duration % 60)).padStart(2, '0')}`;
-                    }
-                    break;
+        const duration = await getVideoDuration(parsed.rawUrl).catch(() => null);
+        if (duration) {
+            videoData.duration = `${Math.floor(duration / 60)}:${String(Math.floor(duration % 60)).padStart(2, '0')}`;
+        }
+        break;
+    }
+
+    case 'vimeo': {
+        // ✅ عيّن url و videoId
+        videoData.url = url;
+        videoData.videoId = info.id || '';
+        videoData.thumbnail = 'https://placehold.co/600x400/1a1a2e/ffffff?text=Vimeo';
+
+        try {
+            const res = await fetch(`https://vimeo.com/api/oembed.json?url=${encodeURIComponent(url)}`);
+            if (res.ok) {
+                const d = await res.json();
+                if (d.thumbnail_url) videoData.thumbnail = d.thumbnail_url;
+                if (!videoData.title && d.title) videoData.title = d.title;
+                if (d.duration) {
+                    videoData.duration = `${Math.floor(d.duration / 60)}:${String(Math.floor(d.duration % 60)).padStart(2, '0')}`;
                 }
-
-                case 'vimeo': {
-                    thumbnail = 'https://placehold.co/600x400/1a1a2e/ffffff?text=Vimeo';
-                    try {
-                        const res = await fetch(`https://vimeo.com/api/oembed.json?url=${encodeURIComponent(url)}`);
-                        if (res.ok) {
-                            const d = await res.json();
-                            if (d.thumbnail_url) thumbnail = d.thumbnail_url;
-                            if (!videoData.title && d.title) videoData.title = d.title;
-                        }
-                    } catch (_) {}
-                    break;
-                }
-
-                case 'tiktok': {
-                    thumbnail = 'https://placehold.co/600x400/000000/ffffff?text=TikTok';
-                    try {
-                        const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`);
-                        if (res.ok) {
-                            const d = await res.json();
-                            if (d.thumbnail_url) thumbnail = d.thumbnail_url;
-                            if (!videoData.title && d.title) videoData.title = d.title;
-                        }
-                    } catch (_) {}
-                    break;
-                }
-
-                case 'facebook':
-                    thumbnail = 'https://placehold.co/600x400/1877f2/ffffff?text=Facebook';
-                    break;
-
-                case 'direct':
-                    thumbnail = 'https://placehold.co/600x400/333333/ffffff?text=Video';
-                    break;
             }
+        } catch (_) {}
+        break;
+    }
 
+    case 'tiktok': {
+        // ✅ عيّن url و videoId
+        videoData.url = url;
+        // استخراج videoId من رابط TikTok: /video/{id}
+        const ttMatch = url.match(/\/video\/(\d+)/);
+        videoData.videoId = ttMatch ? ttMatch[1] : '';
+        videoData.thumbnail = 'https://placehold.co/600x400/000000/ffffff?text=TikTok';
+
+        try {
+            const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`);
+            if (res.ok) {
+                const d = await res.json();
+                if (d.thumbnail_url) videoData.thumbnail = d.thumbnail_url;
+                if (!videoData.title && d.title) videoData.title = d.title;
+                if (d.author_name) videoData.authorName = d.author_name;
+            }
+        } catch (_) {}
+        break;
+    }
+
+    case 'facebook': {
+        // ✅ عيّن url و videoId
+        videoData.url = url;
+        // استخراج reel/video id إن وجد
+        const fbMatch = url.match(/(?:reel|videos?)\/(\d+)/);
+        videoData.videoId = fbMatch ? fbMatch[1] : '';
+        videoData.thumbnail = 'https://placehold.co/600x400/1877f2/ffffff?text=Facebook';
+        // Facebook oEmbed يحتاج Access Token — لا نحاول جلبه
+        break;
+    }
+
+    case 'direct': {
+        // ✅ عيّن url
+        videoData.url = url;
+        videoData.videoId = '';
+        videoData.thumbnail = 'https://placehold.co/600x400/333333/ffffff?text=Video';
+
+        // جلب المدة
+        const duration = await getVideoDuration(url).catch(() => null);
+        if (duration) {
+            videoData.duration = `${Math.floor(duration / 60)}:${String(Math.floor(duration % 60)).padStart(2, '0')}`;
+        }
+        break;
+    }
+}
+           
             videoData = {
                 ...videoData,
                 platform: info.platform,
