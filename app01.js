@@ -21,7 +21,7 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
         });
 
         function initializeApp() {
-            console.log('🚀 بدء تهيئة التطبيق...');
+          
 
             setupEventListeners();
             setupAuthStateListener();
@@ -40,14 +40,10 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
 
 
             setTimeout(() => {
-                if (isAdmin()) {
-                 
-                    console.log('🎯 أدوات المدير مفعلة');
+                if (isAdmin()) {            
+              
                 }
-            }, 1000);
-            
-            console.log('✅ تم تهيئة التطبيق بنجاح');
-   
+            }, 1000);                    
         }
 
    function toggleVideoSource() {
@@ -125,7 +121,7 @@ async function syncUserAvatars(imageUrl, fallbackLetter = 'ا') {
                 'مستخدم'
         });
 
-        console.log('✅ تمت مزامنة الصورة الأساسية والملف العام:', uid);
+      
 
     } catch (error) {
         console.error('خطأ في حفظ الصورة العامة:', error);
@@ -794,7 +790,7 @@ async function readDurationForCard(card) {
     if (cached) {
         setCardDuration(card, cached);
         card.dataset.durationReaderAttached = '1';
-        console.log('✅ من الكاش:', youtubeId, cached);
+       
         return { youtubeId, formatted: cached, fromCache: true };
     }
 
@@ -805,7 +801,7 @@ async function readDurationForCard(card) {
     let timer = null;
 
     try {
-        console.log('🔵 قراءة المدة:', youtubeId, '(بطاقة', videoId + ')');
+      
         await ensureYTDurationAPI();
 
         host = document.createElement('div');
@@ -847,7 +843,7 @@ async function readDurationForCard(card) {
                 cleanup();
                 // ✅ أبقِ العلامة عند النجاح
                 card.dataset.durationReaderAttached = '1';
-                console.log('🎯 مدة:', youtubeId, '=', seconds, '→', formatted);
+             
                 resolve({ youtubeId, seconds, formatted });
             };
 
@@ -998,7 +994,7 @@ async function readAllDurations({ concurrency = 3, root = document } = {}) {
         console.debug('ℹ️ لا بطاقات تحتاج قراءة');
         return;
     }
-    console.log(`🔎 قراءة ${cards.length} بطاقة...`);
+   
     await mapWithConcurrency(cards, concurrency, readDurationForCard);
 }
 
@@ -1184,8 +1180,6 @@ function updateVideoDuration(videoId, formattedDuration) {
             }
         });
     });
-
-    console.log('✅ تم تحديث المدة:', id, '→', formattedDuration, `(${updated} عنصر)`);
 }
 function createVideoCard(video) {
     const videoCard = document.createElement('div');
@@ -1291,8 +1285,6 @@ function syncCardDurationFromPlayer(card, player) {
         const el = card.querySelector('.video-duration, .suggested-duration');
         if (el) el.textContent = formatted;
     }
-
-    console.log('✅ تم استخراج مدة الفيديو:', formatted);
     return true;
 }
  // ========== دوال صفحة السجل ==========
@@ -1322,7 +1314,6 @@ async function readAllDurations({ concurrency = 3, root = document } = {}) {
     const cards = collectDurationCards(root)
         .filter(c => c.dataset.durationReaderAttached !== '1');
     if (!cards.length) return;
-    console.log(`🔎 قراءة ${cards.length} بطاقة...`);
     await mapWithConcurrency(cards, concurrency, readDurationForCard);
 }
 
@@ -1407,10 +1398,7 @@ function autoUpdateDurations(root = document.body) {
     function setupAuthStateListener() {
     auth.onAuthStateChanged((user) => {
         currentUser = user;
-        console.log('🔐 حالة المستخدم:', user ? 'مسجل دخول' : 'غير مسجل');
-
         updateUI();
-
         if (user) {
             const firstLetter = user.displayName ? user.displayName.charAt(0).toUpperCase() : 'ا';
             // تحديث مبدئي إذا كانت الصورة في حساب Auth
@@ -1543,7 +1531,6 @@ async function registerUser() {
 
             try {
                 await database.ref('userRoles/' + targetUserId).set(['admin']);
-                console.log('✅ تم تعيين المستخدم كمدير:', targetUserId);
             } catch (error) {
                 console.error('❌ خطأ في تعيين المدير:', error);
             }
@@ -2365,8 +2352,6 @@ function toggleComments() {
     // تحديث البطاقات الموجودة مسبقاً
     document.querySelectorAll('.video-card').forEach(updateCardAvatar);
 
-    console.log('✅ تم تفعيل تحديث صور أصحاب الفيديوهات');
-
 })();
 
 
@@ -2652,10 +2637,6 @@ async function loadSubscriptionsContent() {
         if (videosCountEl) {
             videosCountEl.textContent = totalSubVideos;
         }
-
-        // 3. جلب الملفات العامة لجميع القنوات (دفعات 10)
-        console.log('🚀 جاري تحميل ملفات القنوات العامة...');
-
         const BATCH_SIZE = 10;
         const profileResults = [];
 
@@ -2691,12 +2672,7 @@ async function loadSubscriptionsContent() {
         const publicProfiles = new Map(
             profileResults.map(item => [item.id, item.profile])
         );
-
-        console.log(
-            '✅ تم تحميل الملفات العامة:',
-            profileResults.length
-        );
-
+  
         // 4. تنظيف القائمة القديمة
         channelsContainer.innerHTML = '';
 
@@ -2865,25 +2841,7 @@ async function loadSubscriptionsContent() {
                         setAvatar(element, avatarUrl, fallbackLetter);
                     }
                 });
-            }
-
-            // سجل تشخيصي لكل قناة
-            console.log(
-                `📺 ${channelName}`,
-                {
-                    channelId,
-                    avatar: avatarUrl || 'لا توجد صورة',
-                    source: publicProfile.avatar
-                        ? 'publicProfiles'
-                        : avatarUrl
-                            ? 'مصدر احتياطي'
-                            : 'بدون صورة',
-                    videos: channelVideosCount
-                }
-            );
-        });
-
-        console.log('✅ اكتمل تحميل الاشتراكات وصور القنوات');
+            }  
 
     } catch (error) {
 
@@ -3757,8 +3715,6 @@ function closeSidebar() {
     return `${years} year${years > 1 ? 's' : ''} ago`;
 }
     function showPage(pageId) {
-    console.log('🔄 جاري إظهار الصفحة:', pageId);
-
     const allPages = [
         'home-page',
         'trending-page',
@@ -3778,7 +3734,6 @@ function closeSidebar() {
         if (pageElement) {
             pageElement.style.display = 'none';
             pageElement.classList.remove('active');
-            console.log('👻 أخفيت:', page);
         }
     });
 
@@ -3786,7 +3741,6 @@ function closeSidebar() {
     if (targetPage) {
         targetPage.style.display = 'block';
         targetPage.classList.add('active');
-        console.log('🎯 أظهرت:', pageId);
 
         if (pageId !== 'login-page' && pageId !== 'register-page') {
             const mainContent = document.getElementById('mainContent');
@@ -4254,7 +4208,6 @@ async function loginUser() {
     try {
         showGlobalMessage('جاري رفع الصورة إلى Cloudinary...', 'info');
         const uploadResult = await uploadToCloudinary(file, 'image');
-        console.log('📦 استجابة Cloudinary:', uploadResult);
 
         let finalAvatarUrl = null;
         if (typeof uploadResult === 'string') {
