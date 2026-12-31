@@ -1811,72 +1811,71 @@ if (video && video.userId) {
         document.addEventListener('keydown', handleEscapeKey);
     }
 
-    // التبديل بين مشغل كلاوديناري (video) ومشغل يوتيوب (iframe)
- const isCloudinary = video.platform === 'cloudinary' || (video.url && video.url.includes('cloudinary.com'));
+    // ======================================================
+    // التبديل بين المشغلات حسب نوع المنصة
+    // ======================================================
+    const platform = video.platform || 'youtube';
+    const isCloudinary = platform === 'cloudinary' || platform === 'direct' ||
+        (video.url && video.url.includes('cloudinary.com'));
+
+    // إخفاء وإيقاف كل المشغلات أولاً (لتجنب تشغيل اثنين معاً)
+    if (cloudinaryPlayer) {
+        try { cloudinaryPlayer.pause(); } catch (_) {}
+        cloudinaryPlayer.muted = true;
+        cloudinaryPlayer.removeAttribute('src');
+        cloudinaryPlayer.load();
+        cloudinaryPlayer.style.display = 'none';
+    }
+    videoIframe.style.display = 'none';
+    videoIframe.src = 'about:blank';
 
     if (isCloudinary && cloudinaryPlayer) {
-        // إيقاف يوتيوب تماماً
-        videoIframe.src = 'about:blank';
-        videoIframe.style.display = 'none';
-
-        // تشغيل كلاوديناري مع إمكانية الكتم والتحكم الكامل
+        // ===== مشغل <video> (Cloudinary / MP4 مباشر) =====
         cloudinaryPlayer.style.display = 'block';
         cloudinaryPlayer.src = video.url;
         cloudinaryPlayer.muted = false;
         cloudinaryPlayer.onloadeddata = () => videoIframeContainer.classList.remove('loading');
         cloudinaryPlayer.onerror = () => videoIframeContainer.classList.remove('loading');
         cloudinaryPlayer.play().catch(() => {});
-    } else {
-        // إيقاف كلاوديناري تماماً
-        if (cloudinaryPlayer) {
-            cloudinaryPlayer.pause();
-            cloudinaryPlayer.muted = true;
-            cloudinaryPlayer.src = '';
-            cloudinaryPlayer.style.display = 'none';
-        }
 
-        // تشغيل يوتيوب
-        videoIframe.style.display = 'block';
-        videoIframe.src = getVideoEmbedUrl(video) || 'about:blank';
-        videoIframe.onload = () => videoIframeContainer.classList.remove('loading');
-        videoIframe.onerror = () => videoIframeContainer.classList.remove('loading');
+    } else {
+        // ===== مشغلات iframe (YouTube / Vimeo / TikTok / Facebook) =====
+        const embedSrc = getVideoEmbedUrl(video);
+
+        if (!embedSrc || embedSrc === 'about:blank') {
+            // منصة غير مدعومة — عرض رسالة بدلاً من iframe فارغ
+            videoIframeContainer.classList.remove('loading');
+            videoIframe.style.display = 'none';
+            console.warn('⚠️ منصة غير مدعومة للتشغيل:', platform, video.url);
+        } else {
+            videoIframe.style.display = 'block';
+            videoIframe.src = embedSrc;
+            videoIframe.onload = () => videoIframeContainer.classList.remove('loading');
+            videoIframe.onerror = () => videoIframeContainer.classList.remove('loading');
+        }
     }
 
     // تحديث المشاهدات وتسجيل السجل
     if (video.id) {
-
-        const viewsRef = database.ref(
-            `videos/${video.id}/views`
-        );
-
+        const viewsRef = database.ref(`videos/${video.id}/views`);
         viewsRef.transaction(
-            currentViews => {
-                return (Number(currentViews) || 0) + 1;
-            },
+            currentViews => (Number(currentViews) || 0) + 1,
             (error, committed, snapshot) => {
-
                 if (error) {
                     console.error('❌ خطأ تحديث المشاهدات:', error);
                     return;
                 }
-
                 if (!committed) return;
-
                 const newViews = Number(snapshot.val()) || 0;
-
                 video.views = newViews;
-
                 if (videoViews) {
                     videoViews.textContent = `${newViews} 👁`;
                 }
             }
         );
 
-        // تسجيل سجل المشاهدة
         if (!fastMode && currentUser) {
-            database.ref(
-                `users/${currentUser.uid}/history/${video.id}`
-            ).set({
+            database.ref(`users/${currentUser.uid}/history/${video.id}`).set({
                 watchedAt: Date.now()
             }).catch(error => {
                 console.error('خطأ في حفظ سجل المشاهدة:', error);
@@ -1884,11 +1883,11 @@ if (video && video.userId) {
         }
     }
 
- 
-   // تحميل الفيديوهات المقترحة والتعليقات
+    // تحميل الفيديوهات المقترحة والتعليقات
     loadSuggestedVideos(video.id);
     loadComments(video.id);
-   requestAnimationFrame(() => {
+
+    requestAnimationFrame(() => {
         if (typeof autoUpdateDurations === 'function') {
             autoUpdateDurations();
         }
