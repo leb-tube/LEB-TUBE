@@ -50,23 +50,24 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
    
         }
 
-      function toggleVideoSource() {
-    const source = document.querySelector('input[name="videoSource"]:checked')?.value || 'youtube';
-    const urlInput = document.getElementById('videoUrl');
-    const urlGroup = urlInput?.closest('.form-group') || urlInput?.parentElement;
-    const fileInput = document.getElementById('videoFileInput');
-    const fileGroup = fileInput?.closest('.form-group') || fileInput?.parentElement;
+   function toggleVideoSource() {
+    const source = document.getElementById('videoSource')?.value || 'youtube';
+    const youtubeSection = document.getElementById('youtubeSourceSection');
+    const cloudinarySection = document.getElementById('cloudinarySourceSection');
+    const videoUrlInput = document.getElementById('videoUrl');
 
     if (source === 'cloudinary') {
-        if (urlGroup) urlGroup.style.display = 'none';
-        if (fileGroup) fileGroup.style.display = 'block';
+        // رفع ملف — إخفاء الرابط، إظهار الملف
+        if (youtubeSection) youtubeSection.style.display = 'none';
+        if (cloudinarySection) cloudinarySection.style.display = 'block';
     } else {
-        if (urlGroup) urlGroup.style.display = 'block';
-        if (fileGroup) fileGroup.style.display = 'none';
-        if (urlInput) {
-            urlInput.placeholder = source === 'youtube'
+        // YouTube أو رابط خارجي — إظهار الرابط، إخفاء الملف
+        if (youtubeSection) youtubeSection.style.display = 'block';
+        if (cloudinarySection) cloudinarySection.style.display = 'none';
+        if (videoUrlInput) {
+            videoUrlInput.placeholder = source === 'youtube'
                 ? 'https://www.youtube.com/watch?v=...'
-                : 'https://res.cloudinary.com/... أو https://vimeo.com/...';
+                : 'https://res.cloudinary.com/... أو https://vimeo.com/... أو https://tiktok.com/...';
         }
     }
 }
