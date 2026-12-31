@@ -389,21 +389,25 @@ body:has(.sidebar:not(.collapsed)) .page {
 }
 .video-card:hover .video-thumbnail img { transform: scale(1.05); }
 
-.video-duration {
+ .video-duration {
     position: absolute;
     bottom: 8px;
     inset-inline-end: 8px;
+    inset-inline-start: auto;  
+    width: fit-content;       
+    max-width: max-content;  
+    display: inline-block;    
+    white-space: nowrap;     
     padding: 3px 6px;
-    background: rgba(0, 0, 0, 0.82);
+    background: rgba(0, 0, 0, .82);
     color: #fff;
     font-size: 12px;
     font-weight: 600;
-    line-height: 1;           /* Prevents extra vertical height */
-    letter-spacing: 0.3px;    /* Makes numbers easier to read */
+    line-height: 1;
     border-radius: 4px;
-    z-index: 2;               /* Keeps it above the thumbnail image */
-    pointer-events: none;     /* Ensures clicking the badge still clicks the video card */
+    z-index: 2;
 }
+
 
 
 .video-info {
@@ -2357,7 +2361,6 @@ body:has(.sidebar:not(.collapsed)) .page {
     justify-content: space-between;
     gap: 10px;
 }
-//********pages**//////
  
 /* ============================================================
    1) صفحة البروفايل
