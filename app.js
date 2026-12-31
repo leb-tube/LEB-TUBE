@@ -50,11 +50,25 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
    
         }
 
-        function toggleVideoSource() {
-            const source = document.querySelector('input[name="videoSource"]:checked').value;
-            document.getElementById('youtubeSourceSection').style.display = source === 'youtube' ? 'block' : 'none';
-            document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
+       function toggleVideoSource() {
+    const source = document.querySelector('input[name="videoSource"]:checked')?.value || 'youtube';
+    const urlGroup = document.getElementById('videoUrlGroup');
+    const fileGroup = document.getElementById('videoFileGroup');
+    const urlInput = document.getElementById('videoUrl');
+
+    if (source === 'cloudinary') {
+        if (urlGroup) urlGroup.style.display = 'none';
+        if (fileGroup) fileGroup.style.display = 'block';
+    } else {
+        if (urlGroup) urlGroup.style.display = 'block';
+        if (fileGroup) fileGroup.style.display = 'none';
+        if (urlInput) {
+            urlInput.placeholder = source === 'youtube'
+                ? 'https://www.youtube.com/watch?v=...'
+                : 'https://res.cloudinary.com/... أو https://vimeo.com/...';
         }
+    }
+}
  
 
 async function syncUserAvatars(imageUrl, fallbackLetter = 'ا') {
