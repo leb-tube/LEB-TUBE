@@ -3581,7 +3581,7 @@ body:has(.sidebar.collapsed) #liked-videos-page {
 }
  // ===== اختبار إصلاح الهيدر على الشاشات الصغيرة =====//
  
-        @media (max-width: 640px) {
+        @media (max-width: 320px) {
             .main-header {
                 gap: 6px;
                 padding: 0 8px;
