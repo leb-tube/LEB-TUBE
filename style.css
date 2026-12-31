@@ -2052,7 +2052,34 @@ body:has(.sidebar:not(.collapsed)) .page {
     gap: 20px;
 }
 
+/* ===== أزرار فلترة الأكثر شيوعاً ===== */
+.trending-filters .filter-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 25px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: transparent;
+    color: var(--text-secondary, #aaa);
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
 
+.trending-filters .filter-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-color, #fff);
+}
+
+.trending-filters .filter-btn.active {
+    background: linear-gradient(135deg, #ff6b6b, #ee5253);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 4px 12px rgba(255, 107, 107, 0.35);
+}
 /* =========================================
    تنسيق صفحة الاشتراكات (#subscriptions-page)
    ========================================= */
