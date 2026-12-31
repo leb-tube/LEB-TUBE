@@ -83,14 +83,14 @@ img { display: block; max-width: 100%; }
 .logo svg {
   height: 20px;      
   width: auto;       
-  max-width: 120px;  
+  max-width: 130px;  
   display: block;
   object-fit: contain;
 }
 
 .logo i {
   color: var(--accent);
-  font-size: 18px;
+  font-size: 20px;
 }
 
 
