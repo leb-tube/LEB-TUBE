@@ -46,30 +46,39 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
             }, 1000);                    
         }
 
-   function toggleVideoSource() {
+
+function toggleVideoSource() {
     const source = document.getElementById('videoSource')?.value || 'youtube';
+
     const youtubeSection = document.getElementById('youtubeSourceSection');
     const cloudinarySection = document.getElementById('cloudinarySourceSection');
     const videoUrlInput = document.getElementById('videoUrl');
 
-    if (source === 'cloudinary') {
-        // رفع ملف — إخفاء الرابط، إظهار الملف
-        if (youtubeSection) youtubeSection.style.display = 'none';
-        if (cloudinarySection) cloudinarySection.style.display = 'block';
-    } else {
-        // YouTube أو رابط خارجي — إظهار الرابط، إخفاء الملف
-        if (youtubeSection) youtubeSection.style.display = 'block';
-        if (cloudinarySection) cloudinarySection.style.display = 'none';
-        if (videoUrlInput) {
-            videoUrlInput.placeholder = source === 'youtube'
-                ? 'https://www.youtube.com/watch?v=...'
-                : 'https://res.cloudinary.com/... أو https://vimeo.com/... أو https://tiktok.com/...';
-        }
+    const isCloudinary = source === 'cloudinary';
+    const isYouTube = source === 'youtube';
+
+    // إظهار وإخفاء الأقسام
+    if (youtubeSection) {
+        youtubeSection.style.display = isCloudinary ? 'none' : 'block';
+    }
+
+    if (cloudinarySection) {
+        cloudinarySection.style.display = isCloudinary ? 'block' : 'none';
+    }
+
+    // تحديث النص الإرشادي حسب المصدر
+    if (videoUrlInput) {
+        videoUrlInput.placeholder = isYouTube
+            ? 'https://www.youtube.com/watch?v=...'
+            : 'ضع رابط Cloudinary أو Vimeo أو TikTok أو Facebook أو MP4 مباشر';
     }
 }
+
+// تهيئة الاختيار عند تحميل الصفحة
 document.addEventListener('DOMContentLoaded', () => {
-    if (typeof toggleVideoSource === 'function') toggleVideoSource();
+    toggleVideoSource();
 });
+
 
 async function syncUserAvatars(imageUrl, fallbackLetter = 'ا') {
     const activeUser =
@@ -3280,7 +3289,7 @@ async function toggleSubscribe() {
     }
 
     // 2) قراءة الحقول بأمان
-    const source = document.querySelector('input[name="videoSource"]:checked')?.value || 'youtube';
+    const source = document.getElementById('videoSource')?.value || 'youtube';
     const titleInput = document.querySelector('#addVideoModal #videoTitle') || document.getElementById('videoTitle');
     const title = (titleInput?.value ?? '').toString().trim();
     const description = (document.getElementById('videoDescription')?.value ?? '').toString().trim();
