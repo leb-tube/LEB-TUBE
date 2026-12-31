@@ -69,7 +69,7 @@ img { display: block; max-width: 100%; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 20px;
+  font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.5px;
   white-space: nowrap;
@@ -81,9 +81,9 @@ img { display: block; max-width: 100%; }
 /* ضبط صورة الـ SVG أو IMG داخل اللوغو */
 .logo img,
 .logo svg {
-  height: 14px;      
+  height: 20px;      
   width: auto;       
-  max-width: 100px;  
+  max-width: 120px;  
   display: block;
   object-fit: contain;
 }
