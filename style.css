@@ -788,7 +788,8 @@ body:has(.sidebar:not(.collapsed)) .page {
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* ===== مجموعات الحقول ===== */
+/* ==
+=== مجموعات الحقول ===== */
 .add-video-modal .form-group {
     margin-bottom: 18px;
 }
@@ -1041,7 +1042,43 @@ body:has(.sidebar:not(.collapsed)) .page {
     font-weight: 700;
 }
  
+/* ============ حقول صفحة التسجيل/الدخول ============ */
+.auth-container .form-group {
+    margin-bottom: 14px;
+}
 
+.auth-container .form-group label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.auth-container .form-group input[type="text"],
+.auth-container .form-group input[type="email"],
+.auth-container .form-group input[type="password"] {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    box-sizing: border-box;
+}
+
+.auth-container .form-group input:focus {
+    border-color: #3ea6ff;
+    box-shadow: 0 0 0 3px rgba(62, 166, 255, 0.15);
+}
+
+.auth-container .form-group input::placeholder {
+    color: var(--text-secondary);
+}
 
 /* ============ النماذج ============ */
 .auth-container .auth-form {
