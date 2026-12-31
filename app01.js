@@ -1905,37 +1905,19 @@ if (video && video.userId) {
 
  
  function getVideoEmbedUrl(video) {
-    if (!video) return 'about:blank';
-
-    if (video.platform === 'youtube' && video.videoId) {
-        return `https://www.youtube.com/embed/${video.videoId}?autoplay=1&enablejsapi=1`;
+    const platform = video.platform || 'youtube';
+    if (platform === 'youtube') {
+        return `https://www.youtube.com/embed/${video.videoId}?autoplay=1`;
     }
-
-    if (video.platform === 'cloudinary' && video.url) {
-        return video.url;
+    if (platform === 'vimeo') {
+        return `https://player.vimeo.com/video/${video.videoId}`;
     }
-
-    if (video.url) {
-        const url = video.url;
-        let id = null;
-
-        if (url.includes('youtu.be/')) {
-            id = url.split('youtu.be/')[1]?.split(/[?&#]/)[0];
-        } else if (url.includes('youtube.com/shorts/')) {
-            id = url.split('youtube.com/shorts/')[1]?.split(/[?&#]/)[0];
-        } else if (url.includes('youtube.com/embed/')) {
-            id = url.split('youtube.com/embed/')[1]?.split(/[?&#]/)[0];
-        } else if (url.includes('youtube.com')) {
-            id = url.split('v=')[1]?.split(/[?&#]/)[0];
-            if (!id) return url; // youtube.com but no recognizable video id
-        }
-
-        if (id) {
-            return `https://www.youtube.com/embed/${id}?autoplay=1&enablejsapi=1`;
-        }
-        return url;
+    if (platform === 'tiktok') {
+        return video.embedUrl || `https://www.tiktok.com/player/v1/${video.videoId}`;
     }
-
+    if (platform === 'facebook') {
+        return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(video.url)}&show_text=false`;
+    }
     return 'about:blank';
 }
         function updateVideoPlayerData(video) {
@@ -3246,25 +3228,28 @@ async function toggleSubscribe() {
         break;
     }
 
-    case 'tiktok': {
-        // ✅ عيّن url و videoId
-        videoData.url = url;
-        // استخراج videoId من رابط TikTok: /video/{id}
-        const ttMatch = url.match(/\/video\/(\d+)/);
-        videoData.videoId = ttMatch ? ttMatch[1] : '';
-        videoData.thumbnail = 'https://placehold.co/600x400/000000/ffffff?text=TikTok';
-
-        try {
-            const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`);
-            if (res.ok) {
-                const d = await res.json();
-                if (d.thumbnail_url) videoData.thumbnail = d.thumbnail_url;
-                if (!videoData.title && d.title) videoData.title = d.title;
-                if (d.author_name) videoData.authorName = d.author_name;
-            }
-        } catch (_) {}
-        break;
-    }
+   case 'tiktok': {
+    const ttMatch = url.match(/\/video\/(\d+)/);
+    const ttId = ttMatch ? ttMatch[1] : '';
+    
+    videoData.url = url;                    // الرابط الأصلي (للنقر للانتقال)
+    videoData.videoId = ttId;
+    videoData.embedUrl = ttId 
+        ? `https://www.tiktok.com/player/v1/${ttId}` 
+        : '';                               // عنوان iframe الصحيح
+    videoData.thumbnail = 'https://placehold.co/600x400/000000/ffffff?text=TikTok';
+    
+    // oEmbed يجلب الصورة المصغرة والعنوان
+    try {
+        const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`);
+        if (res.ok) {
+            const d = await res.json();
+            if (d.thumbnail_url) videoData.thumbnail = d.thumbnail_url;
+            if (!videoData.title && d.title) videoData.title = d.title;
+        }
+    } catch (_) {}
+    break;
+}
 
     case 'facebook': {
         // ✅ عيّن url و videoId
