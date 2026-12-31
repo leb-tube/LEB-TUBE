@@ -129,21 +129,19 @@
         </div>
         <div class="auth-form">
             <div id="addVideoMessage" class="message"></div>
-
-            <div class="form-group">
-                <label>مصدر الفيديو:</label>
-                <div style="display:flex; gap:12px; margin-bottom:12px;">
-                    <label style="flex:1; cursor:pointer;">
-                        <input type="radio" name="videoSource" value="youtube" checked onchange="toggleVideoSource()">
-                        رابط YouTube
-                    </label>
-                    <label style="flex:1; cursor:pointer;">
-                        <input type="radio" name="videoSource" value="cloudinary" onchange="toggleVideoSource()">
-                        رفع ملف فيديو
-                    </label>
-                </div>
-            </div>
-
+<div class="form-group">
+    <label>مصدر الفيديو:</label>
+    <div style="display:flex; gap:12px; margin-bottom:12px;">
+        <label style="flex:1; cursor:pointer;">
+            <input type="radio" name="videoSource" value="youtube" checked onchange="toggleVideoSource()">
+            رابط YouTube
+        </label>
+        <label style="flex:1; cursor:pointer;">
+            <input type="radio" name="videoSource" value="cloudinary" onchange="toggleVideoSource()">
+            رفع ملف فيديو
+        </label>
+    </div>
+</div>
 
             <div id="youtubeSourceSection">
                 <div class="form-group">
