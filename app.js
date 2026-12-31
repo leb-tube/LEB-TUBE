@@ -344,132 +344,289 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
     card.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach((el) => el.remove());
   }
 
-  // ---- 6. بدء المعاينة عند المرور بالماوس ----
-  function startCardPreview(card, delay = 300) {
+ function startCardPreview(card, delay = 200) {
     if (!card || card === window.activePreviewCard) return;
 
     clearTimeout(window.previewDelayTimer);
+
+    if (typeof window.isPreviewMuted !== 'boolean') {
+        window.isPreviewMuted = true;
+    }
+
     if (window.activePreviewCard) {
-      saveCurrentPreviewProgress();
-      stopAndRemovePreview(window.activePreviewCard);
-      window.activePreviewCard = null;
+        if (typeof saveCurrentPreviewProgress === 'function') {
+            saveCurrentPreviewProgress();
+        }
+
+        stopAndRemovePreview(window.activePreviewCard);
+        window.activePreviewCard = null;
     }
 
     window.activePreviewCard = card;
-    const thumbBox = card.querySelector('.video-thumbnail, .suggested-thumbnail');
+
+    const thumbBox = card.querySelector(
+        '.video-thumbnail, .suggested-thumbnail'
+    );
+
     if (!thumbBox) return;
 
     window.previewDelayTimer = setTimeout(() => {
-      if (window.activePreviewCard !== card) return;
+        if (window.activePreviewCard !== card) return;
 
-      const img = thumbBox.querySelector('img');
-      const imgSrc = img ? img.src : '';
-      const cardId = card.getAttribute('data-video-id');
+        const img = thumbBox.querySelector('img');
+        const imgSrc = img?.src || '';
+        const cardId = card.getAttribute('data-video-id');
 
-      let ytId = null;
-      let videoUrl = '';
-      let foundVideo = null;
+        let foundVideo = null;
 
-      if (typeof videos !== 'undefined' && Array.isArray(videos)) {
-       foundVideo = cardId
-    ? videos.find(v => String(v.id) === String(cardId))
-    : videos.find((v) => {
-        if (!v.thumbnail) return false;
-        if (v.thumbnail === imgSrc) return true;
+        if (typeof videos !== 'undefined' && Array.isArray(videos)) {
+            foundVideo = cardId
+                ? videos.find(v => String(v.id) === String(cardId))
+                : videos.find(v => {
+                    if (!v.thumbnail) return false;
+                    if (v.thumbnail === imgSrc) return true;
 
-        try {
-            return new URL(v.thumbnail, location.origin).href === imgSrc;
-        } catch {
-            return false;
+                    try {
+                        return new URL(v.thumbnail, location.origin).href === imgSrc;
+                    } catch {
+                        return false;
+                    }
+                });
         }
-    });
-}
-      if (foundVideo) {
-        const url = foundVideo.url || foundVideo.videoUrl || '';
-        const isYouTube =
-          foundVideo.platform === 'youtube' ||
-          url.includes('youtube.com') ||
-          url.includes('youtu.be');
 
-        if (isYouTube) {
-          ytId = extractYouTubeId(foundVideo.videoId) || extractYouTubeId(url);
+        let previewSrc = '';
+        let isIframe = false;
+        let previewKey = '';
+        let platformType = 'youtube';
+
+        const muted = window.isPreviewMuted;
+
+        if (foundVideo) {
+            const platform = String(foundVideo.platform || 'youtube').toLowerCase();
+            const url = foundVideo.url || foundVideo.videoUrl || '';
+
+            if (platform === 'youtube') {
+                const id = extractYouTubeId(foundVideo.videoId) ||
+                    extractYouTubeId(url);
+
+                if (id) {
+                    previewSrc = buildYouTubeEmbedUrl(id, muted, 0);
+                    previewKey = id;
+                    isIframe = true;
+                    platformType = 'youtube';
+                }
+
+            } else if (platform === 'vimeo') {
+                const id = foundVideo.videoId ||
+                    (url.match(/vimeo\.com\/(?:video\/)?(\d+)/) || [])[1];
+
+                if (id) {
+                    previewSrc =
+                        `https://player.vimeo.com/video/${id}` +
+                        `?autoplay=1&muted=${muted ? 1 : 0}&controls=0&dnt=1`;
+
+                    previewKey = `vimeo_${id}`;
+                    isIframe = true;
+                    platformType = 'vimeo';
+                }
+
+            } else if (platform === 'tiktok') {
+                const id = foundVideo.videoId ||
+                    (url.match(/\/video\/(\d+)/) || [])[1];
+
+                if (id) {
+                    previewSrc =
+                        `https://www.tiktok.com/player/v1/${id}` +
+                        `?autoplay=1&muted=${muted ? 1 : 0}` +
+                        `&music_info=0&description=0&loop=1`;
+
+                    previewKey = `tiktok_${id}`;
+                    isIframe = true;
+                    platformType = 'tiktok';
+                }
+
+            } else if (platform === 'facebook') {
+                if (url) {
+                    previewSrc =
+                        'https://www.facebook.com/plugins/video.php' +
+                        `?href=${encodeURIComponent(url)}` +
+                        `&show_text=false&autoplay=1&muted=${muted ? 1 : 0}`;
+
+                    previewKey = `fb_${foundVideo.videoId || url}`;
+                    isIframe = true;
+                    platformType = 'facebook';
+                }
+
+            } else {
+                const normalized = normalizeCloudinaryUrl(url);
+
+                if (normalized) {
+                    previewSrc = normalized;
+                    previewKey = normalized;
+                    platformType = 'video';
+                }
+            }
+
+        } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
+            const match = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
+
+            if (match) {
+                previewSrc = buildYouTubeEmbedUrl(match[1], muted, 0);
+                previewKey = match[1];
+                isIframe = true;
+                platformType = 'youtube';
+            }
+        }
+
+        if (!previewSrc || thumbBox.querySelector('.hover-preview-frame')) return;
+
+        const savedSeconds = previewProgressMap[previewKey] || 0;
+
+        activeVideoKey = previewKey;
+        activeIsIframe = isIframe;
+        previewStartTime = Date.now();
+
+        let frame;
+
+        if (isIframe) {
+            frame = document.createElement('iframe');
+            frame.src = previewSrc;
+            frame.setAttribute('frameborder', '0');
+            frame.setAttribute(
+                'allow',
+                'autoplay; encrypted-media; fullscreen; picture-in-picture'
+            );
+            frame.setAttribute('allowfullscreen', '');
+            frame.setAttribute('loading', 'eager');
         } else {
-          videoUrl = normalizeCloudinaryUrl(url);
+            frame = document.createElement('video');
+            frame.src = previewSrc +
+                (savedSeconds > 0 ? `#t=${Math.floor(savedSeconds)}` : '');
+            frame.muted = muted;
+            frame.playsInline = true;
+            frame.preload = 'metadata';
         }
-      } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
-        const ytMatch = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
-        if (ytMatch) ytId = ytMatch[1];
-      }
 
-      const videoKey = ytId || videoUrl;
-      if (!videoKey || thumbBox.querySelector('.hover-preview-frame')) return;
+        frame.className = 'hover-preview-frame';
+        thumbBox.appendChild(frame);
 
-      const savedSeconds = previewProgressMap[videoKey] || 0;
-      activeVideoKey = videoKey;
-      activeIsIframe = Boolean(ytId);
-      previewStartTime = Date.now();
+        const soundBtn = document.createElement('button');
+        soundBtn.type = 'button';
+        soundBtn.className = 'preview-sound-btn';
 
-      thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl, savedSeconds));
-      const frame = thumbBox.querySelector('.hover-preview-frame');
-      if (!frame) return;
+        soundBtn.style.cssText =
+            'position:absolute;bottom:8px;right:8px;z-index:20;' +
+            'width:32px;height:32px;border-radius:50%;border:none;' +
+            'background:rgba(0,0,0,.65);color:#fff;cursor:pointer;' +
+            'display:flex;align-items:center;justify-content:center;' +
+            'font-size:14px;opacity:0;transition:opacity .2s;';
 
-     if (frame.tagName === 'IFRAME') {
+        function updateIcon() {
+            soundBtn.innerHTML = window.isPreviewMuted
+                ? '<i class="fas fa-volume-mute"></i>'
+                : '<i class="fas fa-volume-up"></i>';
 
-    let revealed = false;
+            soundBtn.setAttribute(
+                'aria-label',
+                window.isPreviewMuted ? 'تشغيل الصوت' : 'كتم الصوت'
+            );
+        }
 
-    const reveal = () => {
-        if (revealed) return;
+        updateIcon();
+        thumbBox.appendChild(soundBtn);
 
-        revealed = true;
+        const showBtn = () => soundBtn.style.opacity = '1';
+        const hideBtn = () => soundBtn.style.opacity = '0';
 
-        setTimeout(() => {
-            frame.classList.add('is-ready');
-        }, 350);
-    };
+        thumbBox.addEventListener('mouseenter', showBtn);
+        thumbBox.addEventListener('mouseleave', hideBtn);
 
-    frame.addEventListener('load', reveal, { once: true });
+        if (thumbBox.matches(':hover')) showBtn();
 
-    setTimeout(reveal, 1200);
+        soundBtn.addEventListener('click', e => {
+            e.preventDefault();
+            e.stopPropagation();
 
-} else {
-        const wantSound = !window.isPreviewMuted && hasEverInteracted;
+            window.isPreviewMuted = !window.isPreviewMuted;
+            updateIcon();
 
-        function formatDuration(seconds) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return '--:--';
-  const hrs = Math.floor(seconds / 3600);
-  const mins = Math.floor((seconds % 3600) / 60);
-  const secs = Math.floor(seconds % 60);
+            if (!isIframe) {
+                frame.muted = window.isPreviewMuted;
 
-  if (hrs > 0) {
-    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }
-  return `${mins}:${String(secs).padStart(2, '0')}`;
-}
+                if (!window.isPreviewMuted) {
+                    frame.play().catch(() => {});
+                }
+                return;
+            }
 
+            try {
+                if (platformType === 'youtube') {
+                    frame.contentWindow.postMessage(JSON.stringify({
+                        event: 'command',
+                        func: window.isPreviewMuted ? 'mute' : 'unMute',
+                        args: []
+                    }), '*');
 
-        frame.addEventListener('timeupdate', () => {
-          if (activeVideoKey === videoKey) {
-            previewProgressMap[videoKey] = Math.floor(frame.currentTime);
-          }
+                } else if (platformType === 'vimeo') {
+                    frame.contentWindow.postMessage(JSON.stringify({
+                        method: 'setVolume',
+                        value: window.isPreviewMuted ? 0 : 1
+                    }), '*');
+
+                } else if (
+                    platformType === 'tiktok' ||
+                    platformType === 'facebook'
+                ) {
+                    const newUrl = new URL(frame.src);
+                    newUrl.searchParams.set(
+                        'muted',
+                        window.isPreviewMuted ? '1' : '0'
+                    );
+                    frame.src = newUrl.toString();
+                }
+            } catch (error) {
+                console.warn('Sound control error:', error);
+            }
         });
 
-        frame.addEventListener(
-          'playing',
-          () => {
-            frame.classList.add('is-ready');
-            if (wantSound) {
-              syncFrameAudio(frame, false);
+        if (isIframe) {
+            frame.addEventListener('load', () => {
+                frame.classList.add('is-ready');
+            }, { once: true });
+
+            setTimeout(() => {
+                if (document.body.contains(frame)) {
+                    frame.classList.add('is-ready');
+                }
+            }, 1200);
+        } else {
+            frame.addEventListener('timeupdate', () => {
+                if (activeVideoKey === previewKey) {
+                    previewProgressMap[previewKey] =
+                        Math.floor(frame.currentTime);
+                }
+            });
+
+            frame.addEventListener('playing', () => {
+                frame.classList.add('is-ready');
+            }, { once: true });
+
+            frame.play().catch(() => {});
+        }
+
+        const observer = new MutationObserver(() => {
+            if (!document.body.contains(frame)) {
+                thumbBox.removeEventListener('mouseenter', showBtn);
+                thumbBox.removeEventListener('mouseleave', hideBtn);
+                soundBtn.remove();
+                observer.disconnect();
             }
-          },
-          { once: true }
-        );
+        });
 
-        frame.muted = true;
-        frame.play().catch(() => {});
-      }
+        observer.observe(thumbBox, { childList: true });
+
     }, delay);
-  }
-
+}
   // ---- 7. مستمعو الأحداث ----
   document.addEventListener('mouseover', (e) => {
     if (window.matchMedia('(hover: none)').matches) return;
