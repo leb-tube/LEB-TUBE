@@ -2809,7 +2809,7 @@ async function loadSubscriptionsContent() {
                     }
                 });
             }  
-
+   });
     } catch (error) {
 
 
