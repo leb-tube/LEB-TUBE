@@ -1969,7 +1969,6 @@ if (video && video.userId) {
             // منصة غير مدعومة — عرض رسالة بدلاً من iframe فارغ
             videoIframeContainer.classList.remove('loading');
             videoIframe.style.display = 'none';
-            console.warn('⚠️ منصة غير مدعومة للتشغيل:', platform, video.url);
         } else {
             videoIframe.style.display = 'block';
             videoIframe.src = embedSrc;
@@ -1985,7 +1984,6 @@ if (video && video.userId) {
             currentViews => (Number(currentViews) || 0) + 1,
             (error, committed, snapshot) => {
                 if (error) {
-                    console.error('❌ خطأ تحديث المشاهدات:', error);
                     return;
                 }
                 if (!committed) return;
@@ -2001,7 +1999,6 @@ if (video && video.userId) {
             database.ref(`users/${currentUser.uid}/history/${video.id}`).set({
                 watchedAt: Date.now()
             }).catch(error => {
-                console.error('خطأ في حفظ سجل المشاهدة:', error);
             });
         }
     }
@@ -2091,7 +2088,6 @@ if (video && video.userId) {
                     });
                 })
                 .catch((error) => {
-                    console.error('Error loading comments:', error);
                     commentsList.innerHTML = `
                 <div class="empty-state">
                     <i class="fas fa-exclamation-triangle"></i>
@@ -2295,7 +2291,6 @@ function toggleComments() {
             img.src = imageUrl;
 
         } catch (error) {
-            console.warn('تعذر تحميل صورة صاحب الفيديو:', userId, error);
         }
     }
 
@@ -2630,12 +2625,7 @@ async function loadSubscriptionsContent() {
                             id: channelId,
                             profile: profileSnapshot.val() || {}
                         };
-                    } catch (error) {
-                        console.warn(
-                            'تعذر تحميل الملف العام للقناة:',
-                            channelId,
-                            error
-                        );
+                    } catch (error) {                                                       
                         return {
                             id: channelId,
                             profile: {}
