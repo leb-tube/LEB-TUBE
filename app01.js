@@ -3308,7 +3308,59 @@ async function toggleSubscribe() {
         addBtn.disabled = false;
     }
 }
+function parseCloudinaryUrl(url) {
+    if (!url) return null;
 
+    // https://res.cloudinary.com/{cloud}/{resourceType}/{deliveryType}/[{transformations}/][v{version}/]{publicId}[.{ext}]
+    const regex = /^https?:\/\/res\.cloudinary\.com\/([^/]+)\/(video|image)\/(upload|authenticated|private)\/(.+?)(?:\?.*)?$/i;
+    const match = url.match(regex);
+
+    if (!match) return null;
+
+    const [, cloudName, resourceType, deliveryType, rest] = match;
+
+    // rest = "q_auto,f_auto,w_1280/v1798668845/mgfihiasvqux7xuvp28o.mp4"
+    const segments = rest.split('/');
+
+    // استخراج publicId و extension من آخر segment
+    const lastSegment = segments.pop();
+    const extMatch = lastSegment.match(/^(.+?)\.([a-z0-9]+)$/i);
+    const publicId = extMatch ? extMatch[1] : lastSegment;
+    const extension = extMatch ? extMatch[2].toLowerCase() : 'mp4';
+
+    // استخراج version إذا وجد (segment يبدأ بـ v متبوعاً بأرقام)
+    let version = null;
+    const versionIndex = segments.findIndex(s => /^v\d+$/.test(s));
+    if (versionIndex !== -1) {
+        version = segments[versionIndex].substring(1); // إزالة v
+    }
+
+    // ما تبقى من segments = transformations
+    const transformations = segments.filter((s, i) => i !== versionIndex).join('/');
+
+    // بناء رابط التشغيل (مع الحفاظ على transformations)
+    const buildUrl = (ext) => {
+        const parts = [cloudName, resourceType, deliveryType];
+        if (transformations) parts.push(transformations);
+        if (version) parts.push(`v${version}`);
+        parts.push(`${publicId}.${ext}`);
+        return `https://res.cloudinary.com/${parts.join('/')}`;
+    };
+
+    return {
+        cloudName,
+        resourceType,
+        deliveryType,
+        transformations,
+        publicId,
+        version,
+        extension,
+        playableUrl: buildUrl(extension),
+        thumbnailUrl: buildUrl('jpg'),
+        // نسخة بدون transformations (للتشغيل النظيف)
+        rawUrl: `https://res.cloudinary.com/${cloudName}/${resourceType}/${deliveryType}/${version ? `v${version}/` : ''}${publicId}.${extension}`
+    };
+}
         function deleteVideo(videoId) {
             const video = videos.find(v => v.id === videoId);
             if (!video) return;
