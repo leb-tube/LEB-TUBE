@@ -1765,123 +1765,7 @@ body:has(.sidebar:not(.collapsed)) .page {
     grid-template-columns: 1fr;
     gap: 18px;
   }
-  // ===== اختبار إصلاح الهيدر على الشاشات الصغيرة =====//
- /* هواتف */
-@media (max-width: 640px) {
-  :root {
-    --header-height: 52px;
-    --sidebar-collapsed: 0px;
-    --sidebar-expanded: var(--sidebar-mobile-expanded);
-  }
-
-  body { padding-top: var(--header-height); }
-
-  .main-header {
-    padding: 0 8px;
-    gap: 6px;
-    overflow: hidden;
-  }
-
-  .header-left {
-    flex-shrink: 0;
-    gap: 4px;
-  }
-
-  .logo img {
-    width: 90px;
-    height: auto;
-  }
-
-  .logo span { display: none; }
-  .logo i { font-size: 24px; }
-
-  .search-container {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .search-box {
-    height: 36px;
-    min-width: 0;
-  }
-
-  .search-box input {
-    font-size: 13px;
-    padding: 0 8px;
-    min-width: 0;
-  }
-
-  .search-btn {
-    width: 38px;
-    font-size: 13px;
-    flex-shrink: 0;
-  }
-
-  .header-nav {
-    gap: 2px;
-    flex-shrink: 0;
-  }
-
-  .icon-btn {
-    width: 32px;
-    height: 32px;
-    font-size: 14px;
-  }
-
-  .user-avatar {
-    width: 30px;
-    height: 30px;
-    flex-shrink: 0;
-    margin-inline-start: 2px;
-  }
-
-  /* القائمة الجانبية على الهاتف */
-  .sidebar { width: 0; padding: 0; border: none; }
-  .sidebar:not(.collapsed) {
-    width: var(--sidebar-mobile-expanded);
-    padding: 12px 0;
-    border-inline-end: 1px solid var(--border);
-  }
-
-  .main-content, .page { padding: 12px 12px 40px; }
-
-  .video-grid {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-
-  .profile-header { flex-direction: column; text-align: center; }
-  .profile-stats { justify-content: center; gap: 20px; }
-
-  .video-player-container { padding: 0 10px 20px; }
-  .video-player-title { display: none; }
-  .video-player-title-large { font-size: 17px; }
-  .video-player-stats { flex-direction: column; align-items: stretch; }
-  .video-actions { justify-content: space-between; }
-  .action-btn { flex: 1; justify-content: center; padding: 8px 10px; font-size: 13px; }
-
-  .channel-info { flex-wrap: wrap; }
-  .subscribe-btn { width: 100%; }
-
-  .comments-section { padding: 12px; }
-  .comment-form { flex-direction: column; }
-  .comment-submit { width: 100%; padding: 10px; }
-
-  .suggested-thumbnail { width: 140px; }
-  .suggested-title { font-size: 13px; }
-
-  .auth-container { padding: 12px; }
-  .auth-box { max-width: 100%; }
-
-  .admin-actions .btn { min-width: 100%; }
-
-  .notifications-modal {
-    inset-inline: 8px;
-    width: auto;
-    top: 58px;
-  }
-}
-      
+  
 /* شاشات صغيرة جداً */
 @media (max-width: 380px) {
   .search-box input { padding: 0 8px; font-size: 13px; }
@@ -2168,48 +2052,6 @@ body:has(.sidebar:not(.collapsed)) .page {
     gap: 20px;
 }
 
-/* التجاوب مع شاشات الهواتف */
-@media (max-width: 640px) {
-    #trending-page {
-        padding: 14px 14px 30px;
-    }
-
-    #trending-page .page-header h1 {
-        font-size: 1.25rem;
-    }
-
-    .trending-filters {
-        flex-direction: column;
-        align-items: stretch;
-        padding: 12px;
-    }
-
-    .trending-filters .filter-options {
-        overflow-x: auto;
-        flex-wrap: nowrap;
-        padding-bottom: 4px;
-        scrollbar-width: none;
-    }
-
-    .trending-filters .filter-options::-webkit-scrollbar {
-        display: none;
-    }
-
-    .trending-filters .filter-btn {
-        white-space: nowrap;
-        padding: 8px 14px;
-        font-size: 0.85rem;
-    }
-
-    .trending-filters .time-filter select {
-        width: 100%;
-    }
-
-    #trendingVideoGrid {
-        grid-template-columns: 1fr;
-        gap: 16px;
-    }
-}
 
 /* =========================================
    تنسيق صفحة الاشتراكات (#subscriptions-page)
@@ -2709,163 +2551,7 @@ body:has(.sidebar:not(.collapsed)) .page {
     color: var(--text-secondary, #aaa);
 }
 
-/* التجاوب مع الهواتف */
-@media (max-width: 640px) {
-    #history-page .page-header h1,
-    #watch-later-page .page-header h1 {
-        font-size: 1.25rem;
-    }
 
-    #clearHistoryBtn,
-    #clearWatchLaterBtn {
-        width: 100%;
-        justify-content: center;
-        margin-inline-start: 0;
-    }
-
-    .remove-watch-later-btn {
-        opacity: 1;
-    }
-
-    #historyVideoGrid,
-    #watchLaterVideoGrid {
-        grid-template-columns: 1fr;
-        gap: 16px;
-    }
-}
-.empty-state .filter-btn.active {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 24px;
-    border-radius: 25px;
-    background: transparent;
-    border: 1.5px solid rgba(255, 107, 107, 0.5);
-    color: var(--text-color, #fff);
-    font-size: 0.95rem;
-    font-weight: 600;
-    font-family: inherit;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.empty-state .filter-btn.active i {
-    color: #ff6b6b;
-    font-size: 1rem;
-    display: inline-block;
-}
-
-.empty-state .filter-btn.active:hover {
-    background: rgba(255, 107, 107, 0.12);
-    border-color: #ff6b6b;
-    transform: translateY(-2px);
-}
-/* Video File Input */
-#videoFileInput {
-    display: block;
-    width: 100%;
-    padding: 14px;
-    margin: 12px 0;
-    background: #181818;
-    color: #fff;
-    border: 1px solid #333;
-    border-radius: 12px;
-    font-size: 14px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    box-sizing: border-box;
-}
-
-/* Hover */
-#videoFileInput:hover {
-    border-color: #f00020;
-    background: #202020;
-}
-
-/* File Selector Button */
-#videoFileInput::file-selector-button {
-    background: #f00020;
-    color: #fff;
-    border: none;
-    border-radius: 8px;
-    padding: 10px 16px;
-    margin-right: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.3s ease;
-}
-
-#videoFileInput::file-selector-button:hover {
-    background: #c9001b;
-}
-
-/* Focus */
-#videoFileInput:focus {
-    outline: none;
-    border-color: #f00020;
-    box-shadow: 0 0 0 3px rgba(240, 0, 32, 0.15);
-}
-
-
-/* حاوية صور القنوات */
-.channel-avatar,
-.channel-avatar-circle {
-    position: relative !important;
-    border-radius: 50% !important;
-    overflow: hidden !important;
-    aspect-ratio: 1 / 1;
-    flex-shrink: 0;
-}
-
-/* الصور داخل الدائرة */
-.channel-avatar > img,
-.channel-avatar-circle > img {
-    position: absolute !important;
-    inset: 0 !important;
-
-    width: 100% !important;
-    height: 100% !important;
-
-    max-width: none !important;
-    max-height: none !important;
-
-    object-fit: cover !important;
-    object-position: center !important;
-
-    border-radius: 50% !important;
-    display: block !important;
-    margin: 0 !important;
-}
-#commentsToggleBtn {
-    background: transparent;
-    border: 1px solid var(--border-color, #444);
-    color: var(--text-secondary, #aaa);
-    padding: 6px 14px;
-    border-radius: 20px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.25s ease;
-}
-
-#commentsToggleBtn:hover {
-    color: var(--primary-color, #ff4757);
-    border-color: var(--primary-color, #ff4757);
-    background: rgba(255, 71, 87, 0.08);
-}
-
-#commentsToggleBtn:active {
-    transform: scale(0.95);
-}
-
-.comments-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-}
-//************pages******///
  
 /* ============================================================
    1) صفحة البروفايل
@@ -3580,52 +3266,200 @@ body:has(.sidebar.collapsed) #liked-videos-page {
     }
 }
  // ===== اختبار إصلاح الهيدر على الشاشات الصغيرة =====//
- 
-        @media (max-width: 320px) {
-            .main-header {
-                gap: 6px;
-                padding: 0 8px;
-                overflow: hidden;
-            }
-            .header-left {
-                flex-shrink: 0;
-                gap: 4px;
-            }
-            .logo img {
-                width: 90px !important;
-                height: auto !important;
-            }
-            .search-container {
-                flex: 1 !important;
-                min-width: 0 !important;
-            }
-            .search-box {
-                min-width: 0 !important;
-            }
-            .search-box input {
-                font-size: 13px !important;
-                padding: 0 8px !important;
-                min-width: 0 !important;
-            }
-            .search-btn {
-                width: 38px !important;
-                font-size: 13px !important;
-                flex-shrink: 0 !important;
-            }
-            .header-nav {
-                gap: 2px !important;
-                flex-shrink: 0 !important;
-            }
-            .icon-btn {
-                width: 32px !important;
-                height: 32px !important;
-                font-size: 14px !important;
-            }
-            .user-avatar {
-                width: 30px !important;
-                height: 30px !important;
-                flex-shrink: 0 !important;
-                margin-inline-start: 2px !important;
-            }
-        }
-   
+  /* ============================================================
+   @media (max-width: 640px) — كتلة موحّدة للهواتف
+   ضعها في نهاية style.css لضمان الأولوية
+   ============================================================ */
+@media (max-width: 640px) {
+    /* ===== المتغيرات ===== */
+    :root {
+        --header-height: 52px;
+        --sidebar-collapsed: 0px;
+        --sidebar-expanded: var(--sidebar-mobile-expanded);
+    }
+
+    body { padding-top: var(--header-height); }
+
+    /* ===== الهيدر ===== */
+    .main-header {
+        padding: 0 8px;
+        gap: 6px;
+        overflow: hidden;
+    }
+
+    .header-left {
+        flex-shrink: 0;
+        gap: 4px;
+    }
+
+    .logo img {
+        width: 90px;
+        height: auto;
+    }
+
+    .logo span { display: none; }
+    .logo i { font-size: 24px; }
+
+    .search-container {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .search-box {
+        height: 36px;
+        min-width: 0;
+    }
+
+    .search-box input {
+        font-size: 13px;
+        padding: 0 8px;
+        min-width: 0;
+    }
+
+    .search-btn {
+        width: 38px;
+        font-size: 13px;
+        flex-shrink: 0;
+    }
+
+    .header-nav {
+        gap: 2px;
+        flex-shrink: 0;
+    }
+
+    .icon-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 14px;
+    }
+
+    .user-avatar {
+        width: 30px;
+        height: 30px;
+        flex-shrink: 0;
+        margin-inline-start: 2px;
+    }
+
+    /* ===== القائمة الجانبية ===== */
+    .sidebar {
+        width: 0;
+        padding: 0;
+        border: none;
+    }
+
+    .sidebar:not(.collapsed) {
+        width: var(--sidebar-mobile-expanded);
+        padding: 12px 0;
+        border-inline-end: 1px solid var(--border);
+    }
+
+    /* ===== المحتوى الرئيسي ===== */
+    .main-content,
+    .page {
+        padding: 12px 12px 40px;
+    }
+
+    .video-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    /* ===== صفحة البروفايل ===== */
+    .profile-header {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .profile-stats {
+        justify-content: center;
+        gap: 20px;
+    }
+
+    /* ===== مشغل الفيديو ===== */
+    .video-player-container { padding: 0 10px 20px; }
+    .video-player-title { display: none; }
+    .video-player-title-large { font-size: 17px; }
+    .video-player-stats { flex-direction: column; align-items: stretch; }
+    .video-actions { justify-content: space-between; }
+    .action-btn {
+        flex: 1;
+        justify-content: center;
+        padding: 8px 10px;
+        font-size: 13px;
+    }
+
+    .channel-info { flex-wrap: wrap; }
+    .subscribe-btn { width: 100%; }
+
+    .comments-section { padding: 12px; }
+    .comment-form { flex-direction: column; }
+    .comment-submit { width: 100%; padding: 10px; }
+
+    .suggested-thumbnail { width: 140px; }
+    .suggested-title { font-size: 13px; }
+
+    /* ===== صفحات المصادقة ===== */
+    .auth-container { padding: 12px; }
+    .auth-box { max-width: 100%; }
+
+    /* ===== لوحة المدير ===== */
+    .admin-actions .btn { min-width: 100%; }
+
+    /* ===== الإشعارات ===== */
+    .notifications-modal {
+        inset-inline: 8px;
+        width: auto;
+        top: 58px;
+    }
+
+    /* ===== صفحة الأكثر شيوعاً ===== */
+    #trending-page { padding: 14px 14px 30px; }
+    #trending-page .page-header h1 { font-size: 1.25rem; }
+
+    .trending-filters {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px;
+    }
+
+    .trending-filters .filter-options {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        padding-bottom: 4px;
+        scrollbar-width: none;
+    }
+
+    .trending-filters .filter-options::-webkit-scrollbar { display: none; }
+
+    .trending-filters .filter-btn {
+        white-space: nowrap;
+        padding: 8px 14px;
+        font-size: 0.85rem;
+    }
+
+    .trending-filters .time-filter select { width: 100%; }
+
+    #trendingVideoGrid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    /* ===== صفحة السجل والمشاهدة لاحقاً ===== */
+    #history-page .page-header h1,
+    #watch-later-page .page-header h1 { font-size: 1.25rem; }
+
+    #clearHistoryBtn,
+    #clearWatchLaterBtn {
+        width: 100%;
+        justify-content: center;
+        margin-inline-start: 0;
+    }
+
+    .remove-watch-later-btn { opacity: 1; }
+
+    #historyVideoGrid,
+    #watchLaterVideoGrid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+}
