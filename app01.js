@@ -50,12 +50,29 @@ const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD
    
         }
 
-        function toggleVideoSource() {
-            const source = document.querySelector('input[name="videoSource"]:checked').value;
-            document.getElementById('youtubeSourceSection').style.display = source === 'youtube' ? 'block' : 'none';
-            document.getElementById('cloudinarySourceSection').style.display = source === 'cloudinary' ? 'block' : 'none';
+      function toggleVideoSource() {
+    const source = document.querySelector('input[name="videoSource"]:checked')?.value || 'youtube';
+    const urlInput = document.getElementById('videoUrl');
+    const urlGroup = urlInput?.closest('.form-group') || urlInput?.parentElement;
+    const fileInput = document.getElementById('videoFileInput');
+    const fileGroup = fileInput?.closest('.form-group') || fileInput?.parentElement;
+
+    if (source === 'cloudinary') {
+        if (urlGroup) urlGroup.style.display = 'none';
+        if (fileGroup) fileGroup.style.display = 'block';
+    } else {
+        if (urlGroup) urlGroup.style.display = 'block';
+        if (fileGroup) fileGroup.style.display = 'none';
+        if (urlInput) {
+            urlInput.placeholder = source === 'youtube'
+                ? 'https://www.youtube.com/watch?v=...'
+                : 'https://res.cloudinary.com/... أو https://vimeo.com/...';
         }
- 
+    }
+}
+document.addEventListener('DOMContentLoaded', () => {
+    if (typeof toggleVideoSource === 'function') toggleVideoSource();
+});
 
 async function syncUserAvatars(imageUrl, fallbackLetter = 'ا') {
     const activeUser =
@@ -3307,6 +3324,17 @@ async function toggleSubscribe() {
         addBtn.innerHTML = originalText;
         addBtn.disabled = false;
     }
+}
+function getVideoDuration(videoUrl) {
+    return new Promise((resolve) => {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.src = videoUrl;
+        video.crossOrigin = 'anonymous';
+        const timeout = setTimeout(() => resolve(null), 5000);
+        video.onloadedmetadata = () => { clearTimeout(timeout); resolve(video.duration || null); };
+        video.onerror = () => { clearTimeout(timeout); resolve(null); };
+    });
 }
 function parseCloudinaryUrl(url) {
     if (!url) return null;
