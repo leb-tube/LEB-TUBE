@@ -338,9 +338,8 @@ function buildYouTubeEmbedUrl(ytId, isMuted, startSec = 0) {
     });
     card.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach((el) => el.remove());
   }
-
-// ---- 6. بدء المعاينة عند المرور بالماوس ----
-function startCardPreview(card, delay = 10) {
+ // ---- 6. بدء المعاينة عند المرور بالماوس ----
+function startCardPreview(card, delay = 200) {
     if (!card || card === window.activePreviewCard) return;
 
     clearTimeout(window.previewDelayTimer);
@@ -385,7 +384,7 @@ function startCardPreview(card, delay = 10) {
         let isIframe = false;
         let previewKey = '';
         let isMutedPreview = true;
-        let platformType = 'youtube'; // youtube | vimeo | tiktok | facebook | video
+        let platformType = 'youtube';
 
         if (foundVideo) {
             const platform = foundVideo.platform || 'youtube';
@@ -509,7 +508,6 @@ function startCardPreview(card, delay = 10) {
         const hideBtn = () => { soundBtn.style.opacity = '0'; };
         thumbBox.addEventListener('mouseenter', showBtn);
         thumbBox.addEventListener('mouseleave', hideBtn);
-        // إظهار فوري إذا كان الماوس فوق البطاقة
         if (thumbBox.matches(':hover')) showBtn();
 
         let currentMuted = isMutedPreview;
@@ -525,14 +523,12 @@ function startCardPreview(card, delay = 10) {
             frame.addEventListener('load', reveal, { once: true });
             setTimeout(reveal, 1200);
 
-            // زر الصوت للـ iframe
             soundBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 e.preventDefault();
                 currentMuted = !currentMuted;
 
                 if (platformType === 'youtube') {
-                    // YouTube IFrame API عبر postMessage
                     try {
                         frame.contentWindow?.postMessage(
                             JSON.stringify({
@@ -544,7 +540,6 @@ function startCardPreview(card, delay = 10) {
                         );
                     } catch (_) {}
                 } else {
-                    // Vimeo / TikTok / Facebook: إعادة تحميل الـ iframe بالصوت المطلوب
                     const newSrc = previewSrc.replace(
                         /muted=(1|0)/,
                         `muted=${currentMuted ? 1 : 0}`
@@ -560,17 +555,6 @@ function startCardPreview(card, delay = 10) {
         } else {
             // <video>
             const wantSound = !window.isPreviewMuted && hasEverInteracted;
-
-            function formatDuration(seconds) {
-                if (!Number.isFinite(seconds) || seconds <= 0) return '--:--';
-                const hrs = Math.floor(seconds / 3600);
-                const mins = Math.floor((seconds % 3600) / 60);
-                const secs = Math.floor(seconds % 60);
-                if (hrs > 0) {
-                    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-                }
-                return `${mins}:${String(secs).padStart(2, '0')}`;
-            }
 
             frame.addEventListener('timeupdate', () => {
                 if (activeVideoKey === previewKey) {
@@ -603,24 +587,11 @@ function startCardPreview(card, delay = 10) {
             });
         }
 
-        // ---- تنظيف الزر عند إزالة المعاينة ----
-        const cleanupBtn = () => {
-            thumbBox.removeEventListener('mouseenter', showBtn);
-            thumbBox.removeEventListener('mouseleave', hideBtn);
-            if (soundBtn.parentNode) soundBtn.parentNode.removeChild(soundBtn);
-        };
-        frame.addEventListener('remove', cleanupBtn, { once: true });
-        // احتياطي: عند إزالة frame من DOM
-        const observer = new MutationObserver(() => {
-            if (!document.body.contains(frame)) {
-                cleanupBtn();
-                observer.disconnect();
-            }
-        });
-        observer.observe(thumbBox, { childList: true });
-
     }, delay);
 }
+
+    
+          
   // ---- 7. مستمعو الأحداث ----
   document.addEventListener('mouseover', (e) => {
     if (window.matchMedia('(hover: none)').matches) return;
