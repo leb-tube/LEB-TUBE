@@ -5085,39 +5085,65 @@ async function toggleDislike() {
 
 // 2. للهاتف والتابلت (تشغيل البطاقة الظاهرة في منتصف الشاشة أثناء التمرير)
 let mobileScrollTimer = null;
+let currentActiveCard = null;
+
 function handleMobileScrollPreview() {
+    // يعمل فقط على شاشات اللمس
     if (!window.matchMedia('(hover: none)').matches) return;
 
     clearTimeout(mobileScrollTimer);
     mobileScrollTimer = setTimeout(() => {
-        const cards = document.querySelectorAll('.video-card, .suggested-video');
+        const cards = Array.from(document.querySelectorAll('.video-card, .suggested-video'));
         if (!cards.length) return;
 
         const screenCenter = window.innerHeight / 2;
-        let closestCard = null;
-        let minDistance = Infinity;
 
-        cards.forEach(card => {
+        // 1. تصفية البطاقات الظاهرة بالكامل داخل الشاشة فقط
+        const visibleCards = cards.filter(card => {
             const rect = card.getBoundingClientRect();
-            // التأكد أن البطاقة مرئية داخل الشاشة
-            if (rect.top >= 0 && rect.bottom <= window.innerHeight) {
-                const cardCenter = rect.top + rect.height / 2;
-                const distance = Math.abs(screenCenter - cardCenter);
-                if (distance < minDistance) {
-                    minDistance = distance;
-                    closestCard = card;
-                }
+            return rect.top >= 0 && rect.bottom <= window.innerHeight;
+        });
+
+        if (!visibleCards.length) return;
+
+        // 2. العثور على أقرب صف لمنتصف الشاشة (بهامش 40 بكسل لتجميع بطاقات نفس الصف)
+        let minDistance = Infinity;
+        visibleCards.forEach(card => {
+            const rect = card.getBoundingClientRect();
+            const cardCenter = rect.top + rect.height / 2;
+            const distance = Math.abs(screenCenter - cardCenter);
+            if (distance < minDistance) {
+                minDistance = distance;
             }
         });
 
-        if (closestCard) {
-            startCardPreview(closestCard, 150);
+        // 3. جلب كل البطاقات الموجودة في هذا الصف الأوسط (سواء كانت 1 أو 2 أو 3)
+        const middleRowCards = visibleCards.filter(card => {
+            const rect = card.getBoundingClientRect();
+            const cardCenter = rect.top + rect.height / 2;
+            return Math.abs(screenCenter - cardCenter) <= minDistance + 40;
+        });
+
+        // 4. اختيار البطاقة الأولى في الصف (أو تدويرها عند التمرير البسيط)
+        const targetCard = middleRowCards[0];
+
+        if (targetCard && targetCard !== currentActiveCard) {
+            currentActiveCard = targetCard;
+            startCardPreview(targetCard, 150);
         }
-    }, 250); // ينتظر توقف التمرير لربع ثانية ثم يشغّل الفيديو الأوسط
+    }, 250);
 }
 
 window.addEventListener('scroll', handleMobileScrollPreview, { passive: true });
 window.addEventListener('load', handleMobileScrollPreview);
+document.addEventListener('touchstart', (e) => {
+    const card = e.target.closest('.video-card, .suggested-video');
+    if (card && card !== currentActiveCard) {
+        currentActiveCard = card;
+        startCardPreview(card, 150);
+    }
+}, { passive: true });
+
 
 // ========== دوال الترند ==========
  function showTrending() {
