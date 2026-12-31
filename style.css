@@ -3265,9 +3265,9 @@ body:has(.sidebar.collapsed) #liked-videos-page {
         margin-inline-start: 0 !important;
     }
 }
- // ===== اختبار إصلاح الهيدر على الشاشات الصغيرة =====//
+ 
 @media (max-width: 640px) {
-    /* ===== المتغيرات ===== */
+ 
     :root {
         --header-height: 52px;
         --sidebar-collapsed: 0px;
@@ -3276,7 +3276,7 @@ body:has(.sidebar.collapsed) #liked-videos-page {
 
     body { padding-top: var(--header-height); }
 
-    /* ===== الهيدر ===== */
+  
     .main-header {
         padding: 0 8px;
         gap: 6px;
@@ -3336,7 +3336,7 @@ body:has(.sidebar.collapsed) #liked-videos-page {
         margin-inline-start: 2px;
     }
 
-    /* ===== القائمة الجانبية ===== */
+ 
     .sidebar {
         width: 0;
         padding: 0;
@@ -3349,7 +3349,7 @@ body:has(.sidebar.collapsed) #liked-videos-page {
         border-inline-end: 1px solid var(--border);
     }
 
-    /* ===== المحتوى الرئيسي ===== */
+ /
     .main-content,
     .page {
         padding: 12px 12px 40px;
@@ -3360,7 +3360,7 @@ body:has(.sidebar.collapsed) #liked-videos-page {
         gap: 20px;
     }
 
-    /* ===== صفحة البروفايل ===== */
+   
     .profile-header {
         flex-direction: column;
         text-align: center;
@@ -3371,7 +3371,7 @@ body:has(.sidebar.collapsed) #liked-videos-page {
         gap: 20px;
     }
 
-    /* ===== مشغل الفيديو ===== */
+  
     .video-player-container { padding: 0 10px 20px; }
     .video-player-title { display: none; }
     .video-player-title-large { font-size: 17px; }
@@ -3394,21 +3394,21 @@ body:has(.sidebar.collapsed) #liked-videos-page {
     .suggested-thumbnail { width: 140px; }
     .suggested-title { font-size: 13px; }
 
-    /* ===== صفحات المصادقة ===== */
+    
     .auth-container { padding: 12px; }
     .auth-box { max-width: 100%; }
 
-    /* ===== لوحة المدير ===== */
+ 
     .admin-actions .btn { min-width: 100%; }
 
-    /* ===== الإشعارات ===== */
+   
     .notifications-modal {
         inset-inline: 8px;
         width: auto;
         top: 58px;
     }
 
-    /* ===== صفحة الأكثر شيوعاً ===== */
+ 
     #trending-page { padding: 14px 14px 30px; }
     #trending-page .page-header h1 { font-size: 1.25rem; }
 
