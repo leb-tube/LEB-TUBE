@@ -406,43 +406,51 @@
         <div class="video-grid" id="videoGrid"></div>
     </div>
 
-    <!-- صفحة الأكثر شيوعاً -->
-    <div id="trending-page" class="page">
-        <div class="page-header">
-            <button class="back-btn" onclick="showPage('home-page'); return false;">
-                <i class="fas fa-arrow-right"></i>
-            </button>
-            <h1>
-                <i class="fas fa-fire" style="color: #ff6b6b;"></i>
-                الأكثر شيوعاً
-            </h1>
-        </div>
-        
-        <div class="trending-filters">
-            <div class="filter-options">
-                <button class="filter-btn active" data-filter="views" onclick="filterTrending('views')">
-                    <i class="fas fa-eye"></i> الأكثر مشاهدة
-                </button>
-                <button class="filter-btn" data-filter="likes" onclick="filterTrending('likes')">
-                    <i class="fas fa-thumbs-up"></i> الأكثر إعجاباً
-                </button>
-                <button class="filter-btn" data-filter="comments" onclick="filterTrending('comments')">
-                    <i class="fas fa-comments"></i> الأكثر تعليقاً
-                </button>
-            </div>
-        
-            <div class="time-filter">
-                <select id="trendingTimeFilter" onchange="filterTrendingByTime(this.value)">
-                    <option value="alltime">كل الوقت</option>
-                    <option value="today">اليوم</option>
-                    <option value="week">هذا الأسبوع</option>
-                    <option value="month">هذا الشهر</option>
-                </select>
-            </div>
-        </div>
-        
-        <div class="video-grid" id="trendingVideoGrid"></div>
+   <div id="trending-page" class="page">
+    <div class="page-header">
+        <button class="back-btn" onclick="showPage('home-page'); return false;">
+            <i class="fas fa-arrow-right"></i>
+        </button>
+        <h1>
+            <i class="fas fa-fire" style="color: #ff6b6b;"></i>
+            الأكثر شيوعاً
+        </h1>
     </div>
+
+    <div class="trending-filters">
+        <div class="filter-options">
+            <button class="filter-btn active" data-filter="views" onclick="filterTrending('views')" aria-label="الأكثر مشاهدة" title="الأكثر مشاهدة">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                </svg>
+            </button>
+
+            <button class="filter-btn" data-filter="likes" onclick="filterTrending('likes')" aria-label="الأكثر إعجاباً" title="الأكثر إعجاباً">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
+                </svg>
+            </button>
+
+            <button class="filter-btn" data-filter="comments" onclick="filterTrending('comments')" aria-label="الأكثر تعليقاً" title="الأكثر تعليقاً">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+            </button>
+        </div>
+
+        <div class="time-filter">
+            <select id="trendingTimeFilter" onchange="filterTrendingByTime(this.value)">
+                <option value="alltime">كل الوقت</option>
+                <option value="today">اليوم</option>
+                <option value="week">هذا الأسبوع</option>
+                <option value="month">هذا الشهر</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="video-grid" id="trendingVideoGrid"></div>
+</div>
 <!-- صفحة الاشتراكات -->
 <div id="subscriptions-page" class="page">
     <div class="page-header">
