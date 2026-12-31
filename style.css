@@ -81,16 +81,16 @@ img { display: block; max-width: 100%; }
 /* ضبط صورة الـ SVG أو IMG داخل اللوغو */
 .logo img,
 .logo svg {
-  height: 30px;      /* ارتفاع مثالي للهيدر (يمكنك تعديله بين 28px و 34px) */
-  width: auto;       /* يحافظ على أبعاد اللوغو الأصلية دون تمطيط */
-  max-width: 150px;  /* يمنع تمدد اللوغو بشكل مبالغ فيه */
+  height: 14px;      
+  width: auto;       
+  max-width: 100px;  
   display: block;
   object-fit: contain;
 }
 
 .logo i {
   color: var(--accent);
-  font-size: 26px;
+  font-size: 18px;
 }
 
 
