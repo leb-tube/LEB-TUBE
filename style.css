@@ -612,7 +612,7 @@ body:has(.sidebar:not(.collapsed)) .page {
 .notification-item:hover { background: var(--bg-hover); }
 .notification-item i { color: var(--accent); }
 
-/* ===== نافذة إضافة فيديو جديد (Add Video Modal) ===== */
+ /* ===== نافذة إضافة فيديو جديد (Add Video Modal) ===== */
 .add-video-modal {
     position: fixed;
     top: 50%;
