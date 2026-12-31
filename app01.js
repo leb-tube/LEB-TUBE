@@ -340,7 +340,7 @@ function buildYouTubeEmbedUrl(ytId, isMuted, startSec = 0) {
   }
 
 // ---- 6. بدء المعاينة عند المرور بالماوس ----
-function startCardPreview(card, delay = 200) {
+function startCardPreview(card, delay = 10) {
     if (!card || card === window.activePreviewCard) return;
 
     clearTimeout(window.previewDelayTimer);
