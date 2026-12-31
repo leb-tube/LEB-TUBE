@@ -2806,11 +2806,32 @@ async function loadSubscriptionsContent() {
                         element !== avatarElement
                     ) {
                         setAvatar(element, avatarUrl, fallbackLetter);
-                    }
+                      }
                 });
-            }  
-   });
+            }
+
+            // سجل تشخيصي لكل قناة
+            console.log(
+                `📺 ${channelName}`,
+                {
+                    channelId,
+                    avatar: avatarUrl || 'لا توجد صورة',
+                    source: publicProfile.avatar
+                        ? 'publicProfiles'
+                        : avatarUrl
+                            ? 'مصدر احتياطي'
+                            : 'بدون صورة',
+                    videos: channelVideosCount
+                }
+            );
+        });
+
+        
+
     } catch (error) {
+
+        
+
 
 
         channelsContainer.innerHTML = `
