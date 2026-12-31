@@ -390,16 +390,21 @@ body:has(.sidebar:not(.collapsed)) .page {
 .video-card:hover .video-thumbnail img { transform: scale(1.05); }
 
 .video-duration {
-  position: absolute;
-  bottom: 8px;
-  inset-inline-end: 8px;
-  padding: 3px 6px;
-  background: rgba(0, 0, 0, .82);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  border-radius: 4px;
+    position: absolute;
+    bottom: 8px;
+    inset-inline-end: 8px;
+    padding: 3px 6px;
+    background: rgba(0, 0, 0, 0.82);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;           /* Prevents extra vertical height */
+    letter-spacing: 0.3px;    /* Makes numbers easier to read */
+    border-radius: 4px;
+    z-index: 2;               /* Keeps it above the thumbnail image */
+    pointer-events: none;     /* Ensures clicking the badge still clicks the video card */
 }
+
 
 .video-info {
   display: flex;
