@@ -124,7 +124,6 @@ async function syncUserAvatars(imageUrl, fallbackLetter = 'ا') {
       
 
     } catch (error) {
-        console.error('خطأ في حفظ الصورة العامة:', error);
     }
 }
 
@@ -132,7 +131,6 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
     const element = document.getElementById('channelAvatar');
 
     if (!element || !channelUserId) {
-        console.warn('لم يتم تحديد صاحب القناة');
         return;
     }
 
@@ -151,7 +149,6 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
         if (element.dataset.userId !== uid) return;
 
         if (!profile?.avatar) {
-            console.warn('لا توجد صورة في publicProfiles:', uid);
             return;
         }
 
@@ -165,7 +162,6 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
         };
 
         img.onerror = () => {
-            console.error('تعذر تحميل صورة القناة:', profile.avatar);
         };
 
         img.src = profile.avatar;
@@ -181,7 +177,6 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
         });
 
     } catch (error) {
-        console.error('خطأ في تحميل صورة القناة:', error);
     }
 }
 
@@ -776,12 +771,10 @@ async function readDurationForCard(card) {
                    || null;
 
     if (!youtubeId) {
-        console.debug('⏭️ تخطي بطاقة بدون YouTube ID:', videoId);
         return null;
     }
 
     if (card.dataset.durationReaderAttached === '1') {
-        console.debug('⏭️ البطاقة مقروءة مسبقاً:', youtubeId);
         return null;
     }
 
@@ -827,7 +820,6 @@ async function readDurationForCard(card) {
                 cleanup();
                 // ⚠️ امسح العلامة عند الفشل حتى تُعاد المحاولة
                 try { delete card.dataset.durationReaderAttached; } catch (_) {}
-                console.warn('❌ فشل:', youtubeId, reason);
                 resolve(null);
             };
 
@@ -869,7 +861,6 @@ async function readDurationForCard(card) {
                     },
                     events: {
                         onReady: () => {
-                            console.debug('✅ onReady:', youtubeId);
                             poll();
                             if (!done) timer = setInterval(poll, MS);
                         },
@@ -890,7 +881,6 @@ async function readDurationForCard(card) {
         try { player?.destroy?.(); } catch (_) {}
         try { host?.remove?.(); } catch (_) {}
         try { delete card.dataset.durationReaderAttached; } catch (_) {}
-        console.error('🔴 خطأ في قراءة المدة:', youtubeId, err);
         return null;
     }
 }
@@ -991,7 +981,6 @@ async function readAllDurations({ concurrency = 3, root = document } = {}) {
     const cards = collectDurationCards(root)
         .filter(c => c.dataset.durationReaderAttached !== '1');
     if (!cards.length) {
-        console.debug('ℹ️ لا بطاقات تحتاج قراءة');
         return;
     }
    
@@ -1049,7 +1038,6 @@ function autoUpdateDurations(root = document.body) {
         const stuck = collectDurationCards(root)
             .filter(c => c.dataset.durationReaderAttached !== '1');
         if (stuck.length) {
-            console.debug('🔄 إعادة مسح:', stuck.length, 'بطاقة');
             mapWithConcurrency(stuck, 3, readDurationForCard);
         }
     }
@@ -1498,7 +1486,6 @@ async function registerUser() {
                 avatarUrl = await uploadToCloudinary(selectedAvatarFile, 'image');
                 await user.updateProfile({ photoURL: avatarUrl });
             } catch (err) {
-                console.warn('⚠️ فشل رفع الصورة الشخصية:', err);
             }
         }
 
@@ -1512,7 +1499,6 @@ async function registerUser() {
         showMessage('registerMessage', 'تم إنشاء الحساب بنجاح!', 'success');
         setTimeout(() => showPage('home-page'), 1500);
     } catch (error) {
-        console.error('❌ خطأ في التسجيل:', error);
         let msg = 'حدث خطأ أثناء إنشاء الحساب';
         if (error.code === 'auth/email-already-in-use') msg = 'البريد الإلكتروني مستخدم بالفعل';
         else if (error.code === 'auth/weak-password') msg = 'كلمة المرور ضعيفة جداً';
@@ -1525,14 +1511,12 @@ async function registerUser() {
 }
         async function setUserAsAdmin(targetUserId) {
             if (!currentUser || currentUser.uid !== '8kAqTJCIQ6aloY0NmumLk12vxNg1') {
-                console.error('❌ فقط المدير الرئيسي يمكنه تعيين مدراء');
                 return;
             }
 
             try {
                 await database.ref('userRoles/' + targetUserId).set(['admin']);
             } catch (error) {
-                console.error('❌ خطأ في تعيين المدير:', error);
             }
         }
 
@@ -1549,7 +1533,6 @@ async function registerUser() {
                     }
                 }
             } catch (error) {
-                console.error('❌ خطأ في تحميل الصورة من قاعدة البيانات:', error);
             }
         }
 
@@ -1665,7 +1648,6 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                     updateCategoriesUI();
                 })
                 .catch((error) => {
-                    console.error('Error loading categories:', error);
                 });
         }
 
@@ -1796,7 +1778,6 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                     loadCategories();
                 })
                 .catch((error) => {
-                    console.error('Error adding category:', error);
                     showGlobalMessage('حدث خطأ في إضافة التصنيف', 'error');
                 });
         }
@@ -1812,7 +1793,6 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                     loadCategories();
                 })
                 .catch((error) => {
-                    console.error('Error deleting category:', error);
                     showGlobalMessage('حدث خطأ في حذف التصنيف', 'error');
                 });
         }
@@ -1879,7 +1859,6 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                }
                 })
                 .catch(error => {
-                    console.error('❌ خطأ في تحميل الفيديوهات:', error);
                     videoGrid.innerHTML = `
                 <div class="empty-state">
                     <i class="fas fa-exclamation-triangle"></i>
@@ -2215,7 +2194,6 @@ if (video && video.userId) {
                     }
                 })
                 .catch((error) => {
-                    console.error('Error adding comment:', error);
                     showGlobalMessage('حدث خطأ في إضافة التعليق', 'error');
                 });
         }
@@ -2440,8 +2418,7 @@ function stopAndRemovePreview(card) {
                     showGlobalMessage('تم حذف التعليق بنجاح', 'success');
                     loadComments(currentPlayingVideo.id);
                 })
-                .catch((error) => {
-                    console.error('Error deleting comment:', error);
+                .catch((error) => {                   
                     showGlobalMessage('حدث خطأ في حذف التعليق', 'error');
                 });
         }
@@ -2845,7 +2822,6 @@ async function loadSubscriptionsContent() {
 
     } catch (error) {
 
-        console.error('❌ خطأ في تحميل الاشتراكات:', error);
 
         channelsContainer.innerHTML = `
             <div class="empty-state"
@@ -2899,7 +2875,6 @@ async function unsubscribeFromChannel(channelId) {
         loadSubscriptionsContent();
 
     } catch (error) {
-        console.error('خطأ في إلغاء الاشتراك:', error);
         showGlobalMessage('حدث خطأ أثناء إلغاء الاشتراك', 'error');
     }
 }
@@ -2987,7 +2962,6 @@ async function toggleSubscribe() {
         }
 
     } catch (error) {
-        console.error('toggleSubscribe error:', error);
         showGlobalMessage('تعذر تحديث الاشتراك، حاول مرة أخرى', 'error');
     } finally {
         const btn = document.getElementById('subscribeBtn');
@@ -3077,7 +3051,6 @@ async function toggleSubscribe() {
                     updateNotificationBadge();
                 })
                 .catch((error) => {
-                    console.error('Error loading notifications:', error);
                     notificationsList.innerHTML = `
                         <div class="empty-state">
                             <i class="fas fa-exclamation-triangle"></i>
@@ -3142,7 +3115,6 @@ async function toggleSubscribe() {
                     loadNotifications();
                 })
                 .catch((error) => {
-                    console.error('Error deleting notification:', error);
                     showGlobalMessage('حدث خطأ في حذف التنبيه', 'error');
                 });
         }
@@ -3160,7 +3132,6 @@ async function toggleSubscribe() {
                     showGlobalMessage('تم حذف جميع التنبيهات', 'success');
                 })
                 .catch((error) => {
-                    console.error('Error clearing notifications:', error);
                     showGlobalMessage('حدث خطأ في حذف التنبيهات', 'error');
                 });
         }
@@ -3447,7 +3418,6 @@ async function toggleSubscribe() {
         }, 1500);
 
     } catch (error) {
-        console.error('❌ خطأ في إضافة الفيديو:', error);
         showMessage('addVideoMessage', error.message || 'حدث خطأ في إضافة الفيديو', 'error');
     } finally {
         addBtn.innerHTML = originalText;
@@ -3544,7 +3514,6 @@ function parseCloudinaryUrl(url) {
                     }
                 })
                 .catch((error) => {
-                    console.error('❌ خطأ في حذف الفيديو:', error);
                     showGlobalMessage('حدث خطأ في حذف الفيديو', 'error');
                 });
         }
@@ -3576,7 +3545,6 @@ function parseCloudinaryUrl(url) {
                     }
                 })
                 .catch((error) => {
-                    console.error('Error deleting all videos:', error);
                     showGlobalMessage('حدث خطأ في حذف الفيديوهات', 'error');
                 });
         }
@@ -3904,7 +3872,6 @@ async function loginUser() {
                     showPage('home-page');
                 })
                 .catch((error) => {
-                    console.error('❌ خطأ في تسجيل الخروج:', error);
                     showGlobalMessage('حدث خطأ أثناء تسجيل الخروج', 'error');
                 });
         }
@@ -3983,7 +3950,6 @@ async function loginUser() {
                     loadComments(currentPlayingVideo.id);
                 })
                 .catch((error) => {
-                    console.error('❌ خطأ في حذف التعليق:', error);
                     showGlobalMessage('حدث خطأ في حذف التعليق', 'error');
                 });
         }
@@ -4126,7 +4092,6 @@ async function loginUser() {
                     }
                 })
                 .catch((error) => {
-                    console.error('❌ خطأ في حذف الفيديو:', error);
                     showGlobalMessage('حدث خطأ في حذف الفيديو', 'error');
                 });
         }
@@ -4242,7 +4207,6 @@ async function loginUser() {
 
         showGlobalMessage('تم تحديث الصورة الشخصية بنجاح', 'success');
     } catch (error) {
-        console.error('❌ خطأ في رفع الصورة:', error);
         showGlobalMessage('حدث خطأ في رفع الصورة، حاول مرة أخرى', 'error');
     }
 }
@@ -4457,7 +4421,6 @@ function detectVideoPlatform(url) {
         showMessage('addVideoMessage', 'تم جلب معلومات الفيديو بنجاح!', 'success');
 
     } catch (error) {
-        console.error('❌ خطأ في جلب معلومات الفيديو:', error);
         showMessage('addVideoMessage', 'تعذر جلب معلومات الفيديو تلقائياً. يرجى ملء البيانات يدوياً.', 'error');
     } finally {
         fetchBtn.innerHTML = originalText;
@@ -4803,7 +4766,6 @@ window.addEventListener('load', () => {
         function getElementSafe(selector, context = document) {
             const element = context.querySelector(selector);
             if (!element) {
-                console.warn(`⚠️ العنصر غير موجود: ${selector}`);
                 return null;
             }
             return element;
@@ -4825,7 +4787,6 @@ window.addEventListener('load', () => {
                 const snapshot = await database.ref('userRoles/' + currentUser.uid).once('value');
                 return snapshot.val() || [];
             } catch (error) {
-                console.error('❌ خطأ في تحميل الأدوار:', error);
                 return [];
             }
         }
@@ -4942,7 +4903,6 @@ window.addEventListener('load', () => {
             if (updates.dislikes !== undefined) fresh.dislikes = newDislikes;
         }
     } catch (error) {
-        console.error('❌ خطأ في تحديث الإعجاب:', error);
         showGlobalMessage('تعذر تحديث الإعجاب، تحقق من صلاحيات قاعدة البيانات', 'error');
     }
 }
@@ -5024,7 +4984,6 @@ async function toggleDislike() {
             if (updates.likes !== undefined) fresh.likes = newLikes;
         }
     } catch (error) {
-        console.error('❌ خطأ في تحديث عدم الإعجاب:', error);
         showGlobalMessage('تعذر تحديث التفاعل', 'error');
     }
 }
@@ -5475,7 +5434,6 @@ function createViewsChart() {
             }
         });
     } catch (error) {
-        console.error('❌ خطأ في إنشاء الرسم البياني:', error);
     }
 }
 // 1. فتح صفحة السجل
@@ -5504,7 +5462,6 @@ function clearWatchHistory() {
             loadHistoryContent();
         })
         .catch(error => {
-            console.error('خطأ في مسح السجل:', error);
             showGlobalMessage('تعذر مسح السجل', 'error');
         });
 }
@@ -5611,7 +5568,6 @@ function loadWatchLaterContent() {
             });
         })
         .catch(error => {
-            console.error('خطأ في تحميل المشاهدة لاحقاً:', error);
             watchLaterGrid.innerHTML = `<div class="empty-state"><p>حدث خطأ أثناء تحميل القائمة</p></div>`;
         });
 }
@@ -5638,7 +5594,6 @@ function toggleWatchLater(videoId) {
             });
         }
     }).catch(error => {
-        console.error('خطأ في تحديث ال👁 لاحقاً:', error);
     });
 }
 
@@ -5653,7 +5608,6 @@ function clearWatchLater() {
             loadWatchLaterContent();
         })
         .catch(error => {
-            console.error('خطأ في مسح القائمة:', error);
             showGlobalMessage('تعذر مسح القائمة', 'error');
         });
 }
@@ -5883,7 +5837,6 @@ function getChannelAvatarUrl(sub, channelId, activeUser) {
             });
         })
         .catch(error => {
-            console.error('خطأ في تحميل السجل:', error);
             historyGrid.innerHTML = `<div class="empty-state"><p>حدث خطأ أثناء تحميل السجل</p></div>`;
         });
 }
