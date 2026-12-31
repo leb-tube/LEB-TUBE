@@ -186,7 +186,7 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
 
   // ---- 1. حالة الصوت والتفاعل ----
   if (typeof window.isPreviewMuted === 'undefined') {
-    window.isPreviewMuted = true;
+    window.isPreviewMuted = false;
   }
   let hasEverInteracted = false;
 
