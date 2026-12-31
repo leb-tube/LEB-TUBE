@@ -611,251 +611,436 @@ body:has(.sidebar:not(.collapsed)) .page {
 }
 .notification-item:hover { background: var(--bg-hover); }
 .notification-item i { color: var(--accent); }
-
- /* ===== نافذة إضافة فيديو جديد (Add Video Modal) ===== */
+/* ===== Modal الخلفية ===== */
 .add-video-modal {
     position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 92%;
-    max-width: 520px;
-    max-height: 90vh;
-    overflow-y: auto;
-    background: #181818;
-    color: #ffffff;
-    border: 1px solid #303030;
-    border-radius: 16px;
-    padding: 24px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    inset: 0;
     z-index: 9999;
-    direction: rtl;
-    text-align: right;
-    font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
-    animation: modalFadeIn 0.25s ease-out;
+    background: rgba(0, 0, 0, 0.75);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-y: auto;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    animation: modalFadeIn 0.25s ease;
+}
+
+.add-video-modal.show,
+.add-video-modal.active {
+    display: flex;
 }
 
 @keyframes modalFadeIn {
-    from {
-        opacity: 0;
-        transform: translate(-50%, -46%) scale(0.97);
-    }
-    to {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1);
-    }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
-/* شريط التمرير داخل النافذة */
-.add-video-modal::-webkit-scrollbar {
-    width: 6px;
-}
-.add-video-modal::-webkit-scrollbar-thumb {
-    background: #3f3f3f;
-    border-radius: 10px;
+/* ===== صندوق النموذج ===== */
+.add-video-modal > .add-video-header,
+.add-video-modal > .auth-form {
+    /* لا نضع الخلفية هنا — بل على حاوية داخلية */
 }
 
-/* رأس النافذة */
+.add-video-modal::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: transparent;
+    pointer-events: none;
+}
+
+.add-video-modal .add-video-header,
+.add-video-modal .auth-form {
+    position: relative;
+    z-index: 1;
+}
+
+/* ===== الحاوية الداخلية ===== */
+.add-video-modal {
+    /* نجعل العناصر داخل flex عمودي */
+}
+
+.add-video-modal > * {
+    max-width: 560px;
+    width: 100%;
+}
+
+/* ===== رأس النموذج ===== */
 .add-video-header {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: #fff;
+    padding: 18px 24px;
+    border-radius: 16px 16px 0 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-bottom: 16px;
-    margin-bottom: 20px;
-    border-bottom: 1px solid #2c2c2c;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: none;
 }
 
 .add-video-title {
-    font-size: 1.25rem;
+    font-size: 18px;
     font-weight: 700;
-    color: #f1f1f1;
+    letter-spacing: 0.2px;
     display: flex;
     align-items: center;
     gap: 8px;
 }
 
 .add-video-title::before {
-    content: "";
-    display: inline-block;
-    width: 4px;
-    height: 20px;
-    background: var(--primary-color, #ff0000);
-    border-radius: 4px;
+    content: '\f03d';
+    font-family: 'Font Awesome 6 Free';
+    font-weight: 900;
+    color: #e94560;
+    font-size: 16px;
 }
 
 .close-add-video {
+    background: rgba(255, 255, 255, 0.08);
+    border: none;
+    color: #fff;
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    border: none;
-    background: #272727;
-    color: #aaaaaa;
-    font-size: 1rem;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
+    font-size: 14px;
     transition: all 0.2s ease;
 }
 
 .close-add-video:hover {
-    background: #ff0000;
-    color: #ffffff;
+    background: #e94560;
     transform: rotate(90deg);
 }
 
-/* مجموعات الحقول */
-.add-video-modal .form-group {
-    margin-bottom: 16px;
+/* ===== جسم النموذج ===== */
+.add-video-modal .auth-form {
+    background: #1e1e2f;
+    padding: 24px;
+    border-radius: 0 0 16px 16px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-top: none;
+    color: #e0e0e0;
+    max-height: calc(100vh - 180px);
+    overflow-y: auto;
 }
 
-.add-video-modal label {
+/* شريط التمرير داخل النموذج */
+.add-video-modal .auth-form::-webkit-scrollbar {
+    width: 8px;
+}
+
+.add-video-modal .auth-form::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 4px;
+}
+
+.add-video-modal .auth-form::-webkit-scrollbar-thumb {
+    background: rgba(233, 69, 96, 0.5);
+    border-radius: 4px;
+}
+
+.add-video-modal .auth-form::-webkit-scrollbar-thumb:hover {
+    background: #e94560;
+}
+
+/* ===== الرسائل ===== */
+.add-video-modal .message {
+    padding: 12px 16px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    font-weight: 500;
+    display: none;
+    animation: messageSlide 0.3s ease;
+}
+
+.add-video-modal .message.show {
+    display: block;
+}
+
+.add-video-modal .message.success {
+    background: rgba(46, 204, 113, 0.15);
+    color: #2ecc71;
+    border: 1px solid rgba(46, 204, 113, 0.3);
+}
+
+.add-video-modal .message.error {
+    background: rgba(231, 76, 60, 0.15);
+    color: #e74c3c;
+    border: 1px solid rgba(231, 76, 60, 0.3);
+}
+
+.add-video-modal .message.info {
+    background: rgba(52, 152, 219, 0.15);
+    color: #3498db;
+    border: 1px solid rgba(52, 152, 219, 0.3);
+}
+
+@keyframes messageSlide {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== مجموعات الحقول ===== */
+.add-video-modal .form-group {
+    margin-bottom: 18px;
+}
+
+.add-video-modal .form-group label {
     display: block;
     margin-bottom: 8px;
-    font-size: 0.9rem;
+    font-size: 14px;
     font-weight: 600;
-    color: #cccccc;
+    color: #cfcfd6;
+    letter-spacing: 0.2px;
 }
 
-/* الحقول والقوائم المنسدلة */
-.add-video-modal input[type="text"],
-.add-video-modal select,
+/* ===== الحقول ===== */
+.add-video-modal .form-group input[type="text"],
+.add-video-modal .form-group input[type="file"],
+.add-video-modal .form-group select,
+.add-video-modal .form-group textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #2a2a3e;
+    color: #f0f0f0;
+    font-size: 14px;
+    font-family: inherit;
+    transition: all 0.2s ease;
+    outline: none;
+}
+
+.add-video-modal .form-group input[type="text"]:focus,
+.add-video-modal .form-group select:focus,
+.add-video-modal .form-group textarea:focus {
+    border-color: #e94560;
+    background: #2f2f45;
+    box-shadow: 0 0 0 3px rgba(233, 69, 96, 0.15);
+}
+
+.add-video-modal .form-group input::placeholder {
+    color: #7a7a8c;
+}
+
+.add-video-modal .form-group input[type="file"] {
+    padding: 10px;
+    cursor: pointer;
+    background: #2a2a3e;
+}
+
+.add-video-modal .form-group input[type="file"]::file-selector-button {
+    background: #e94560;
+    color: #fff;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    margin-right: 12px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.2s;
+}
+
+.add-video-modal .form-group input[type="file"]::file-selector-button:hover {
+    background: #c73550;
+}
+
+/* ===== حقل مصدر الفيديو ===== */
 .video-source-select {
     width: 100%;
     padding: 12px 14px;
-    background: #121212;
-    border: 1px solid #333333;
     border-radius: 10px;
-    color: #ffffff;
-    font-size: 0.95rem;
-    outline: none;
-    box-sizing: border-box;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.add-video-modal input[type="text"]::placeholder {
-    color: #6e6e6e;
-}
-
-.add-video-modal input[type="text"]:focus,
-.add-video-modal select:focus {
-    border-color: var(--primary-color, #ff0000);
-    box-shadow: 0 0 0 3px rgba(255, 0, 0, 0.15);
-}
-
-.add-video-modal select option {
-    background: #1f1f1f;
-    color: #ffffff;
-}
-
-/* تنسيق حقل رفع الملف */
-.add-video-modal input[type="file"] {
-    width: 100%;
-    padding: 14px;
-    background: #121212;
-    border: 2px dashed #3a3a3a;
-    border-radius: 10px;
-    color: #cccccc;
-    font-size: 0.9rem;
-    cursor: pointer;
-    box-sizing: border-box;
-    transition: border-color 0.2s ease, background 0.2s ease;
-}
-
-.add-video-modal input[type="file"]:hover {
-    border-color: var(--primary-color, #ff0000);
-    background: #1a1a1a;
-}
-
-.add-video-modal input[type="file"]::file-selector-button {
-    background: #2c2c2c;
-    color: #ffffff;
-    border: none;
-    padding: 8px 14px;
-    margin-left: 12px;
-    border-radius: 8px;
-    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #2a2a3e;
+    color: #f0f0f0;
+    font-size: 14px;
     font-weight: 600;
-    transition: background 0.2s ease;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e94560' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 18px;
+    padding-right: 40px;
 }
 
-.add-video-modal input[type="file"]::file-selector-button:hover {
-    background: var(--primary-color, #ff0000);
+.video-source-select:focus {
+    border-color: #e94560;
+    box-shadow: 0 0 0 3px rgba(233, 69, 96, 0.15);
 }
 
-/* الأزرار */
+.video-source-select option {
+    background: #1e1e2f;
+    color: #f0f0f0;
+    padding: 10px;
+}
+
+/* ===== أزرار الإضافة والإلغاء ===== */
 .add-video-modal .btn {
     width: 100%;
     padding: 12px 18px;
-    border: none;
     border-radius: 10px;
-    font-size: 0.95rem;
-    font-weight: 700;
+    border: none;
     cursor: pointer;
-    display: inline-flex;
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     transition: all 0.2s ease;
+    font-family: inherit;
+}
+
+.add-video-modal .btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none !important;
 }
 
 .add-video-modal .btn-primary {
-    background: var(--primary-color, #ff0000);
-    color: #ffffff;
-    margin-top: 6px;
+    background: linear-gradient(135deg, #e94560 0%, #c73550 100%);
+    color: #fff;
+    box-shadow: 0 4px 15px rgba(233, 69, 96, 0.35);
+    margin-top: 8px;
 }
 
-.add-video-modal .btn-primary:hover {
-    background: #cc0000;
-    transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(255, 0, 0, 0.3);
+.add-video-modal .btn-primary:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(233, 69, 96, 0.5);
+}
+
+.add-video-modal .btn-primary:active:not(:disabled) {
+    transform: translateY(0);
 }
 
 .add-video-modal .btn-secondary {
-    background: #272727;
-    color: #e0e0e0;
-    border: 1px solid #383838;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cfcfd6;
+    border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.add-video-modal .btn-secondary:hover {
-    background: #363636;
-    color: #ffffff;
+.add-video-modal .btn-secondary:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
 }
 
-/* زر جلب المعلومات بجانب الرابط */
-#fetchInfoBtn {
+/* زر جلب المعلومات (بجانب الحقل) */
+.add-video-modal .btn-secondary#fetchInfoBtn {
+    width: auto;
+    padding: 12px 16px;
     white-space: nowrap;
-    padding: 0 16px;
-    flex-shrink: 0;
+    background: #3498db;
+    color: #fff;
+    border: none;
+    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
 }
 
-/* رسائل التنبيه والخطأ */
-.add-video-modal .message:not(:empty) {
-    padding: 10px 14px;
-    margin-bottom: 16px;
-    border-radius: 8px;
-    font-size: 0.88rem;
-    background: rgba(255, 0, 0, 0.12);
-    border: 1px solid rgba(255, 0, 0, 0.35);
-    color: #ff6b6b;
+.add-video-modal .btn-secondary#fetchInfoBtn:hover:not(:disabled) {
+    background: #2980b9;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(52, 152, 219, 0.45);
 }
 
-/* تجاوب الشاشات الصغيرة (الموبايل) */
-@media (max-width: 480px) {
+/* ===== أقسام المصادر ===== */
+#youtubeSourceSection,
+#urlSourceSection,
+#cloudinarySourceSection {
+    animation: sectionFadeIn 0.25s ease;
+}
+
+@keyframes sectionFadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== معلومات الملف ===== */
+#videoFileInfo {
+    font-size: 13px;
+    color: #8a8a9c;
+    margin-top: 6px;
+    display: block;
+}
+
+#videoUploadProgress {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #3498db;
+    font-weight: 600;
+    min-height: 20px;
+}
+
+/* ===== استجابة للشاشات الصغيرة ===== */
+@media (max-width: 600px) {
     .add-video-modal {
-        padding: 18px;
-        width: 95%;
+        padding: 10px;
+        align-items: flex-start;
+        padding-top: 30px;
     }
 
-    #youtubeSourceSection > .form-group > div {
+    .add-video-header {
+        padding: 14px 18px;
+        border-radius: 12px 12px 0 0;
+    }
+
+    .add-video-title {
+        font-size: 16px;
+    }
+
+    .add-video-modal .auth-form {
+        padding: 18px;
+        border-radius: 0 0 12px 12px;
+    }
+
+    .add-video-modal .form-group input[type="text"],
+    .add-video-modal .form-group select {
+        padding: 10px 12px;
+        font-size: 15px;
+    }
+
+    /* زر جلب المعلومات يصبح تحت الحقل */
+    #youtubeSourceSection .form-group > div {
         flex-direction: column;
     }
 
-    #fetchInfoBtn {
-        width: 100% !important;
-        padding: 11px;
+    .add-video-modal .btn-secondary#fetchInfoBtn {
+        width: 100%;
     }
 }
+
+/* ===== تحسينات إضافية ===== */
+.add-video-modal .form-group select option[value="url"] {
+    color: #e94560;
+    font-weight: 700;
+}
+
+.add-video-modal .form-group select option[value="cloudinary"] {
+    color: #3498db;
+    font-weight: 700;
+}
+
+.add-video-modal .form-group select option[value="youtube"] {
+    color: #ff0000;
+    font-weight: 700;
+}
+
+/* ===== علامة إلزامي ===== */
+.add-video-modal .form-group label.required::after {
+    content: ' *';
+    color: #e94560;
+    font-weight: 700;
+}
+ 
 
 /* ============ النماذج ============ */
 .auth-form { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
