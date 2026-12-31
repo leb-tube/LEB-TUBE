@@ -1042,8 +1042,14 @@ body:has(.sidebar:not(.collapsed)) .page {
 }
  
 
+
 /* ============ النماذج ============ */
-.auth-form { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.auth-container .auth-form {
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
 
 
 .message {
