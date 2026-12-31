@@ -347,9 +347,8 @@ function buildYouTubeEmbedUrl(ytId, isMuted, startSec = 0) {
     card.querySelectorAll('.hover-preview-frame, .preview-mute-btn').forEach((el) => el.remove());
   }
 
-  // ---- 6. بدء المعاينة عند المرور بالماوس ----
- // ---- 6. بدء المعاينة عند المرور بالماوس ----
-function startCardPreview(card, delay = 300) {
+// ---- 6. بدء المعاينة عند المرور بالماوس ----
+function startCardPreview(card, delay = 200) {
     if (!card || card === window.activePreviewCard) return;
 
     clearTimeout(window.previewDelayTimer);
@@ -394,6 +393,7 @@ function startCardPreview(card, delay = 300) {
         let isIframe = false;
         let previewKey = '';
         let isMutedPreview = true;
+        let platformType = 'youtube'; // youtube | vimeo | tiktok | facebook | video
 
         if (foundVideo) {
             const platform = foundVideo.platform || 'youtube';
@@ -408,6 +408,7 @@ function startCardPreview(card, delay = 300) {
                     previewSrc = buildYouTubeEmbedUrl(ytId, isMutedPreview, 0);
                     isIframe = true;
                     previewKey = ytId;
+                    platformType = 'youtube';
                 }
             } else if (platform === 'vimeo') {
                 const vimeoId =
@@ -417,16 +418,16 @@ function startCardPreview(card, delay = 300) {
                     isMutedPreview = !window.isPreviewMuted && hasEverInteracted;
                     previewSrc =
                         `https://player.vimeo.com/video/${vimeoId}` +
-                        `?autoplay=1&muted=${isMutedPreview ? 1 : 0}&controls=0&dnt=1`;
+                        `?autoplay=1&muted=${isMutedPreview ? 1 : 0}&controls=0&dnt=1&preload=metadata`;
                     isIframe = true;
                     previewKey = `vimeo_${vimeoId}`;
+                    platformType = 'vimeo';
                 }
             } else if (platform === 'tiktok') {
                 const ttId =
                     foundVideo.videoId ||
                     (url.match(/\/video\/(\d+)/) || [])[1];
                 if (ttId) {
-                    // player/v1 هو العنوان الرسمي للتضمين (embed/v2 مهجور)
                     isMutedPreview = !window.isPreviewMuted && hasEverInteracted;
                     previewSrc =
                         `https://www.tiktok.com/player/v1/${ttId}` +
@@ -434,6 +435,7 @@ function startCardPreview(card, delay = 300) {
                         `&music_info=0&description=0&loop=1`;
                     isIframe = true;
                     previewKey = `tiktok_${ttId}`;
+                    platformType = 'tiktok';
                 }
             } else if (platform === 'facebook') {
                 if (url) {
@@ -444,6 +446,7 @@ function startCardPreview(card, delay = 300) {
                         `&show_text=false&autoplay=1&muted=${isMutedPreview ? 1 : 0}`;
                     isIframe = true;
                     previewKey = `fb_${foundVideo.videoId || url}`;
+                    platformType = 'facebook';
                 }
             } else {
                 // cloudinary / direct
@@ -452,16 +455,17 @@ function startCardPreview(card, delay = 300) {
                     previewSrc = normalized;
                     isIframe = false;
                     previewKey = normalized;
+                    platformType = 'video';
                 }
             }
         } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
-            // fallback: استخراج YouTube ID من الصورة المصغرة
             const ytMatch = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
             if (ytMatch) {
                 isMutedPreview = !window.isPreviewMuted && hasEverInteracted;
                 previewSrc = buildYouTubeEmbedUrl(ytMatch[1], isMutedPreview, 0);
                 isIframe = true;
                 previewKey = ytMatch[1];
+                platformType = 'youtube';
             }
         }
 
@@ -478,19 +482,45 @@ function startCardPreview(card, delay = 300) {
                 'beforeend',
                 `<iframe class="hover-preview-frame" src="${previewSrc}" ` +
                 `frameborder="0" allow="autoplay; encrypted-media; fullscreen" ` +
-                `allowfullscreen></iframe>`
+                `allowfullscreen loading="eager"></iframe>`
             );
         } else {
             const start = savedSeconds > 0 ? `#t=${Math.floor(savedSeconds)}` : '';
             thumbBox.insertAdjacentHTML(
                 'beforeend',
                 `<video class="hover-preview-frame" src="${previewSrc}${start}" ` +
-                `muted playsinline preload="metadata"></video>`
+                `muted playsinline preload="metadata" playsinline></video>`
             );
         }
 
         const frame = thumbBox.querySelector('.hover-preview-frame');
         if (!frame) return;
+
+        // ---- زر الصوت ----
+        const soundBtn = document.createElement('button');
+        soundBtn.type = 'button';
+        soundBtn.className = 'preview-sound-btn';
+        soundBtn.setAttribute('aria-label', 'تشغيل/كتم الصوت');
+        soundBtn.innerHTML = isMutedPreview
+            ? '<i class="fas fa-volume-mute"></i>'
+            : '<i class="fas fa-volume-up"></i>';
+        soundBtn.style.cssText =
+            'position:absolute;bottom:8px;right:8px;z-index:20;' +
+            'width:32px;height:32px;border-radius:50%;border:none;' +
+            'background:rgba(0,0,0,.65);color:#fff;cursor:pointer;' +
+            'display:flex;align-items:center;justify-content:center;' +
+            'font-size:14px;opacity:0;transition:opacity .2s;';
+        thumbBox.appendChild(soundBtn);
+
+        // إظهار الزر عند hover
+        const showBtn = () => { soundBtn.style.opacity = '1'; };
+        const hideBtn = () => { soundBtn.style.opacity = '0'; };
+        thumbBox.addEventListener('mouseenter', showBtn);
+        thumbBox.addEventListener('mouseleave', hideBtn);
+        // إظهار فوري إذا كان الماوس فوق البطاقة
+        if (thumbBox.matches(':hover')) showBtn();
+
+        let currentMuted = isMutedPreview;
 
         // ---- معالجة حسب نوع العنصر ----
         if (frame.tagName === 'IFRAME') {
@@ -502,7 +532,41 @@ function startCardPreview(card, delay = 300) {
             };
             frame.addEventListener('load', reveal, { once: true });
             setTimeout(reveal, 1200);
+
+            // زر الصوت للـ iframe
+            soundBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                currentMuted = !currentMuted;
+
+                if (platformType === 'youtube') {
+                    // YouTube IFrame API عبر postMessage
+                    try {
+                        frame.contentWindow?.postMessage(
+                            JSON.stringify({
+                                event: 'command',
+                                func: currentMuted ? 'mute' : 'unMute',
+                                args: []
+                            }),
+                            '*'
+                        );
+                    } catch (_) {}
+                } else {
+                    // Vimeo / TikTok / Facebook: إعادة تحميل الـ iframe بالصوت المطلوب
+                    const newSrc = previewSrc.replace(
+                        /muted=(1|0)/,
+                        `muted=${currentMuted ? 1 : 0}`
+                    );
+                    frame.src = newSrc;
+                }
+
+                soundBtn.innerHTML = currentMuted
+                    ? '<i class="fas fa-volume-mute"></i>'
+                    : '<i class="fas fa-volume-up"></i>';
+            });
+
         } else {
+            // <video>
             const wantSound = !window.isPreviewMuted && hasEverInteracted;
 
             function formatDuration(seconds) {
@@ -530,8 +594,39 @@ function startCardPreview(card, delay = 300) {
             }, { once: true });
 
             frame.muted = true;
+            currentMuted = true;
             frame.play().catch(() => {});
+
+            soundBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                currentMuted = !currentMuted;
+                frame.muted = currentMuted;
+                if (!currentMuted) {
+                    frame.play().catch(() => {});
+                }
+                soundBtn.innerHTML = currentMuted
+                    ? '<i class="fas fa-volume-mute"></i>'
+                    : '<i class="fas fa-volume-up"></i>';
+            });
         }
+
+        // ---- تنظيف الزر عند إزالة المعاينة ----
+        const cleanupBtn = () => {
+            thumbBox.removeEventListener('mouseenter', showBtn);
+            thumbBox.removeEventListener('mouseleave', hideBtn);
+            if (soundBtn.parentNode) soundBtn.parentNode.removeChild(soundBtn);
+        };
+        frame.addEventListener('remove', cleanupBtn, { once: true });
+        // احتياطي: عند إزالة frame من DOM
+        const observer = new MutationObserver(() => {
+            if (!document.body.contains(frame)) {
+                cleanupBtn();
+                observer.disconnect();
+            }
+        });
+        observer.observe(thumbBox, { childList: true });
+
     }, delay);
 }
   // ---- 7. مستمعو الأحداث ----
