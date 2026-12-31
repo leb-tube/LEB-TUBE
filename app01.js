@@ -233,23 +233,23 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
     activeIsIframe = false;
   }
 
-  // ---- 3. بناء رابط يوتيوب الكامل والصحيح (مع www) ----
-  function buildYouTubeEmbedUrl(ytId, isMuted, startSec = 0) {
+ // ---- 3. بناء رابط يوتيوب الكامل والصحيح (مع www) ----
+function buildYouTubeEmbedUrl(ytId, isMuted, startSec = 0) {
     const startParam = startSec > 0 ? '&start=' + Math.floor(startSec) : '';
     const originParam =
-      location.origin && location.origin.startsWith('http')
-        ? '&origin=' + encodeURIComponent(location.origin)
-        : '';
+        location.origin && location.origin.startsWith('http')
+            ? '&origin=' + encodeURIComponent(location.origin)
+            : '';
     const baseYt = ['https://www.youtube.com', 'embed', ytId].join('/');
     return (
-      baseYt +
-      '?autoplay=1&mute=' +
-      (isMuted ? '1' : '0') +
-      '&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' +
-      originParam +
-      startParam
+        baseYt +
+        '?autoplay=1&mute=' +
+        (isMuted ? '1' : '0') +
+        '&controls=0&modestbranding=1&rel=0&playsinline=1&enablejsapi=1' +
+        originParam +
+        startParam
     );
-  }
+}
 
   // ---- 4. مزامنة الصوت لـ YouTube Iframe و Cloudinary Video ----
   function syncFrameAudio(frame, shouldMute) {
@@ -348,14 +348,18 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
   }
 
   // ---- 6. بدء المعاينة عند المرور بالماوس ----
-  function startCardPreview(card, delay = 300) {
+ // ---- 6. بدء المعاينة عند المرور بالماوس ----
+function startCardPreview(card, delay = 300) {
     if (!card || card === window.activePreviewCard) return;
 
     clearTimeout(window.previewDelayTimer);
+
     if (window.activePreviewCard) {
-      saveCurrentPreviewProgress();
-      stopAndRemovePreview(window.activePreviewCard);
-      window.activePreviewCard = null;
+        if (typeof saveCurrentPreviewProgress === 'function') {
+            saveCurrentPreviewProgress();
+        }
+        stopAndRemovePreview(window.activePreviewCard);
+        window.activePreviewCard = null;
     }
 
     window.activePreviewCard = card;
@@ -363,116 +367,173 @@ async function loadViewedChannelAvatar(channelUserId, channelName = 'ا') {
     if (!thumbBox) return;
 
     window.previewDelayTimer = setTimeout(() => {
-      if (window.activePreviewCard !== card) return;
+        if (window.activePreviewCard !== card) return;
 
-      const img = thumbBox.querySelector('img');
-      const imgSrc = img ? img.src : '';
-      const cardId = card.getAttribute('data-video-id');
+        const img = thumbBox.querySelector('img');
+        const imgSrc = img ? img.src : '';
+        const cardId = card.getAttribute('data-video-id');
 
-      let ytId = null;
-      let videoUrl = '';
-      let foundVideo = null;
+        let foundVideo = null;
 
-      if (typeof videos !== 'undefined' && Array.isArray(videos)) {
-       foundVideo = cardId
-    ? videos.find(v => String(v.id) === String(cardId))
-    : videos.find((v) => {
-        if (!v.thumbnail) return false;
-        if (v.thumbnail === imgSrc) return true;
-
-        try {
-            return new URL(v.thumbnail, location.origin).href === imgSrc;
-        } catch {
-            return false;
+        if (typeof videos !== 'undefined' && Array.isArray(videos)) {
+            foundVideo = cardId
+                ? videos.find(v => String(v.id) === String(cardId))
+                : videos.find((v) => {
+                    if (!v.thumbnail) return false;
+                    if (v.thumbnail === imgSrc) return true;
+                    try {
+                        return new URL(v.thumbnail, location.origin).href === imgSrc;
+                    } catch {
+                        return false;
+                    }
+                });
         }
-    });
-}
-      if (foundVideo) {
-        const url = foundVideo.url || foundVideo.videoUrl || '';
-        const isYouTube =
-          foundVideo.platform === 'youtube' ||
-          url.includes('youtube.com') ||
-          url.includes('youtu.be');
 
-        if (isYouTube) {
-          ytId = extractYouTubeId(foundVideo.videoId) || extractYouTubeId(url);
-        } else {
-          videoUrl = normalizeCloudinaryUrl(url);
-        }
-      } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
-        const ytMatch = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
-        if (ytMatch) ytId = ytMatch[1];
-      }
+        // ---- تحديد رابط المعاينة حسب المنصة ----
+        let previewSrc = '';
+        let isIframe = false;
+        let previewKey = '';
+        let isMutedPreview = true;
 
-      const videoKey = ytId || videoUrl;
-      if (!videoKey || thumbBox.querySelector('.hover-preview-frame')) return;
+        if (foundVideo) {
+            const platform = foundVideo.platform || 'youtube';
+            const url = foundVideo.url || foundVideo.videoUrl || '';
 
-      const savedSeconds = previewProgressMap[videoKey] || 0;
-      activeVideoKey = videoKey;
-      activeIsIframe = Boolean(ytId);
-      previewStartTime = Date.now();
-
-      thumbBox.insertAdjacentHTML('beforeend', buildPreviewHtml(ytId, videoUrl, savedSeconds));
-      const frame = thumbBox.querySelector('.hover-preview-frame');
-      if (!frame) return;
-
-     if (frame.tagName === 'IFRAME') {
-
-    let revealed = false;
-
-    const reveal = () => {
-        if (revealed) return;
-
-        revealed = true;
-
-        setTimeout(() => {
-            frame.classList.add('is-ready');
-        }, 350);
-    };
-
-    frame.addEventListener('load', reveal, { once: true });
-
-    setTimeout(reveal, 1200);
-
-} else {
-        const wantSound = !window.isPreviewMuted && hasEverInteracted;
-
-        function formatDuration(seconds) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return '--:--';
-  const hrs = Math.floor(seconds / 3600);
-  const mins = Math.floor((seconds % 3600) / 60);
-  const secs = Math.floor(seconds % 60);
-
-  if (hrs > 0) {
-    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }
-  return `${mins}:${String(secs).padStart(2, '0')}`;
-}
-
-
-        frame.addEventListener('timeupdate', () => {
-          if (activeVideoKey === videoKey) {
-            previewProgressMap[videoKey] = Math.floor(frame.currentTime);
-          }
-        });
-
-        frame.addEventListener(
-          'playing',
-          () => {
-            frame.classList.add('is-ready');
-            if (wantSound) {
-              syncFrameAudio(frame, false);
+            if (platform === 'youtube') {
+                const ytId =
+                    extractYouTubeId(foundVideo.videoId) ||
+                    extractYouTubeId(url);
+                if (ytId) {
+                    isMutedPreview = !window.isPreviewMuted && hasEverInteracted;
+                    previewSrc = buildYouTubeEmbedUrl(ytId, isMutedPreview, 0);
+                    isIframe = true;
+                    previewKey = ytId;
+                }
+            } else if (platform === 'vimeo') {
+                const vimeoId =
+                    foundVideo.videoId ||
+                    (url.match(/vimeo\.com\/(?:video\/)?(\d+)/) || [])[1];
+                if (vimeoId) {
+                    isMutedPreview = !window.isPreviewMuted && hasEverInteracted;
+                    previewSrc =
+                        `https://player.vimeo.com/video/${vimeoId}` +
+                        `?autoplay=1&muted=${isMutedPreview ? 1 : 0}&controls=0&dnt=1`;
+                    isIframe = true;
+                    previewKey = `vimeo_${vimeoId}`;
+                }
+            } else if (platform === 'tiktok') {
+                const ttId =
+                    foundVideo.videoId ||
+                    (url.match(/\/video\/(\d+)/) || [])[1];
+                if (ttId) {
+                    // player/v1 هو العنوان الرسمي للتضمين (embed/v2 مهجور)
+                    isMutedPreview = !window.isPreviewMuted && hasEverInteracted;
+                    previewSrc =
+                        `https://www.tiktok.com/player/v1/${ttId}` +
+                        `?autoplay=1&muted=${isMutedPreview ? 1 : 0}` +
+                        `&music_info=0&description=0&loop=1`;
+                    isIframe = true;
+                    previewKey = `tiktok_${ttId}`;
+                }
+            } else if (platform === 'facebook') {
+                if (url) {
+                    isMutedPreview = !window.isPreviewMuted && hasEverInteracted;
+                    previewSrc =
+                        `https://www.facebook.com/plugins/video.php` +
+                        `?href=${encodeURIComponent(url)}` +
+                        `&show_text=false&autoplay=1&muted=${isMutedPreview ? 1 : 0}`;
+                    isIframe = true;
+                    previewKey = `fb_${foundVideo.videoId || url}`;
+                }
+            } else {
+                // cloudinary / direct
+                const normalized = normalizeCloudinaryUrl(url);
+                if (normalized) {
+                    previewSrc = normalized;
+                    isIframe = false;
+                    previewKey = normalized;
+                }
             }
-          },
-          { once: true }
-        );
+        } else if (imgSrc.includes('ytimg.com') || imgSrc.includes('youtube.com')) {
+            // fallback: استخراج YouTube ID من الصورة المصغرة
+            const ytMatch = imgSrc.match(/\/vi\/([A-Za-z0-9_-]{11})\//);
+            if (ytMatch) {
+                isMutedPreview = !window.isPreviewMuted && hasEverInteracted;
+                previewSrc = buildYouTubeEmbedUrl(ytMatch[1], isMutedPreview, 0);
+                isIframe = true;
+                previewKey = ytMatch[1];
+            }
+        }
 
-        frame.muted = true;
-        frame.play().catch(() => {});
-      }
+        if (!previewSrc || thumbBox.querySelector('.hover-preview-frame')) return;
+
+        const savedSeconds = previewProgressMap[previewKey] || 0;
+        activeVideoKey = previewKey;
+        activeIsIframe = isIframe;
+        previewStartTime = Date.now();
+
+        // ---- إدراج عنصر المعاينة ----
+        if (isIframe) {
+            thumbBox.insertAdjacentHTML(
+                'beforeend',
+                `<iframe class="hover-preview-frame" src="${previewSrc}" ` +
+                `frameborder="0" allow="autoplay; encrypted-media; fullscreen" ` +
+                `allowfullscreen></iframe>`
+            );
+        } else {
+            const start = savedSeconds > 0 ? `#t=${Math.floor(savedSeconds)}` : '';
+            thumbBox.insertAdjacentHTML(
+                'beforeend',
+                `<video class="hover-preview-frame" src="${previewSrc}${start}" ` +
+                `muted playsinline preload="metadata"></video>`
+            );
+        }
+
+        const frame = thumbBox.querySelector('.hover-preview-frame');
+        if (!frame) return;
+
+        // ---- معالجة حسب نوع العنصر ----
+        if (frame.tagName === 'IFRAME') {
+            let revealed = false;
+            const reveal = () => {
+                if (revealed) return;
+                revealed = true;
+                setTimeout(() => frame.classList.add('is-ready'), 350);
+            };
+            frame.addEventListener('load', reveal, { once: true });
+            setTimeout(reveal, 1200);
+        } else {
+            const wantSound = !window.isPreviewMuted && hasEverInteracted;
+
+            function formatDuration(seconds) {
+                if (!Number.isFinite(seconds) || seconds <= 0) return '--:--';
+                const hrs = Math.floor(seconds / 3600);
+                const mins = Math.floor((seconds % 3600) / 60);
+                const secs = Math.floor(seconds % 60);
+                if (hrs > 0) {
+                    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                }
+                return `${mins}:${String(secs).padStart(2, '0')}`;
+            }
+
+            frame.addEventListener('timeupdate', () => {
+                if (activeVideoKey === previewKey) {
+                    previewProgressMap[previewKey] = Math.floor(frame.currentTime);
+                }
+            });
+
+            frame.addEventListener('playing', () => {
+                frame.classList.add('is-ready');
+                if (wantSound && typeof syncFrameAudio === 'function') {
+                    syncFrameAudio(frame, false);
+                }
+            }, { once: true });
+
+            frame.muted = true;
+            frame.play().catch(() => {});
+        }
     }, delay);
-  }
-
+}
   // ---- 7. مستمعو الأحداث ----
   document.addEventListener('mouseover', (e) => {
     if (window.matchMedia('(hover: none)').matches) return;
