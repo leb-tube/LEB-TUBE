@@ -949,12 +949,14 @@ function loadSuggestedVideos(currentVideoId) {
 
     suggestedVideosContainer.innerHTML = html;
 
-    const suggestedCards = suggestedVideosContainer.querySelectorAll('.suggested-video');
-    suggested.forEach((video, index) => {
-        if (suggestedCards[index]) {
-            attachHoverPreview(suggestedCards[index], '.suggested-thumbnail', video);
-        }
-    });
+// احذف هذه الأسطر الأربعة من loadSuggestedVideos:
+const suggestedCards = suggestedVideosContainer.querySelectorAll('.suggested-video');
+suggested.forEach((video, index) => {
+    if (suggestedCards[index]) {
+        attachHoverPreview(suggestedCards[index], '.suggested-thumbnail', video);
+    }
+});
+
 }
 
 
@@ -1899,33 +1901,29 @@ database.ref('users/' + currentUser.uid + '/likedVideos').on('value', (snapshot)
                 });
         }
 
- 
+ function playVideo(videoId, fastMode = false) {
+    // 1. إيقاف المعاينة بأمان باستخدام window لتجنب ReferenceError
+    if (window.previewDelayTimer) clearTimeout(window.previewDelayTimer);
+    if (window.activePreviewCard && typeof window.stopAndRemovePreview === 'function') {
+        window.stopAndRemovePreview(window.activePreviewCard);
+        window.activePreviewCard = null;
+    }
 
-function playVideo(videoId, fastMode = false) {
-  clearTimeout(previewDelayTimer);
-if (activePreviewCard) {
-    stopAndRemovePreview(activePreviewCard);
-    activePreviewCard = null;
-}
+    const video = videos.find(v => String(v.id) === String(videoId));
+    if (!video) return;
 
- const video = videos.find(v => String(v.id) === String(videoId));
-
-if (video && video.userId) {
-    loadViewedChannelAvatar(
-        video.userId,
-        video.userName || 'ا'
-    );
-}
+    if (video.userId) {
+        loadViewedChannelAvatar(video.userId, video.userName || 'ا');
+    }
 
     currentPlayingVideo = video;
 
     const videoPlayer = document.getElementById('videoPlayer');
     const videoIframe = document.getElementById('videoIframe');
     const cloudinaryPlayer = document.getElementById('cloudinaryPlayer');
- 
     const videoIframeContainer = document.getElementById('videoIframeContainer');
     const videoTitle = document.getElementById('videoTitle');
-    const videoTitlelarge = document.getElementById('videoTitlelarge'); 
+    const videoTitlelarge = document.getElementById('videoTitlelarge');
     const videoViews = document.getElementById('videoViews');
     const channelName = document.getElementById('channelName');
     const channelAvatar = document.getElementById('channelAvatar');
@@ -1937,112 +1935,110 @@ if (video && video.userId) {
     const dislikeBtn = document.getElementById('dislikeBtn');
     const subscribeBtn = document.getElementById('subscribeBtn');
 
-    videoTitlelarge.textContent = video.title || 'بدون عنوان '; 
-    videoTitle.textContent = video.title || 'بدون عنوان';
-    videoViews.textContent = `${video.views || 0} 👁`;
-    channelName.textContent = video.userName || 'مستخدم';
-    channelAvatar.textContent = video.userName ? video.userName.charAt(0) : 'U';
-    channelSubs.textContent = `${video.subscribers || '0'} مشترك`;
-    videoDescription.textContent = video.description || 'لا يوجد وصف';
-    likeCount.textContent = video.likes || 0;
-    dislikeCount.textContent = video.dislikes || 0;
+    if (videoTitlelarge) videoTitlelarge.textContent = video.title || 'بدون عنوان';
+    if (videoTitle) videoTitle.textContent = video.title || 'بدون عنوان';
+    if (videoViews) videoViews.textContent = `${video.views || 0} 👁`;
+    if (channelName) channelName.textContent = video.userName || 'مستخدم';
+    if (channelAvatar) channelAvatar.textContent = video.userName ? video.userName.charAt(0) : 'U';
+    if (channelSubs) channelSubs.textContent = `${video.subscribers || '0'} مشترك`;
+    if (videoDescription) videoDescription.textContent = video.description || 'لا يوجد وصف';
+    if (likeCount) likeCount.textContent = video.likes || 0;
+    if (dislikeCount) dislikeCount.textContent = video.dislikes || 0;
 
     const isLiked = currentUser && userLikedVideos.includes(video.id);
     const isDisliked = currentUser && video.dislikesBy && video.dislikesBy[currentUser.uid];
     const isSubscribed = currentUser && userSubscriptions.includes(video.userId);
 
-    likeBtn.classList.toggle('active', isLiked);
-    dislikeBtn.classList.toggle('active', isDisliked);
-    subscribeBtn.classList.toggle('subscribed', isSubscribed);
-    subscribeBtn.textContent = isSubscribed ? 'مشترك' : 'اشتراك';
+    if (likeBtn) likeBtn.classList.toggle('active', isLiked);
+    if (dislikeBtn) dislikeBtn.classList.toggle('active', isDisliked);
+    if (subscribeBtn) {
+        subscribeBtn.classList.toggle('subscribed', isSubscribed);
+        subscribeBtn.textContent = isSubscribed ? 'مشترك' : 'اشتراك';
+    }
 
-    // إظهار نافذة المشغل أولاً قبل تشغيل الفيديو
+    // 2. إظهار نافذة المشغل أولاً وإجبار المتصفح على حساب أبعادها
     if (!fastMode) {
         videoIframeContainer.classList.add('loading');
         videoPlayer.style.display = 'block';
-        setTimeout(() => videoPlayer.classList.add('show'), 10);
+        void videoPlayer.offsetWidth;
+        videoPlayer.classList.add('show');
         document.body.style.overflow = 'hidden';
         document.addEventListener('keydown', handleEscapeKey);
     }
 
-    // التبديل بين مشغل كلاوديناري (video) ومشغل يوتيوب (iframe)
- const isCloudinary = video.platform === 'cloudinary' || (video.url && video.url.includes('cloudinary.com'));
+    // 3. تنظيف المشغلات السابقة
+    const platform = video.platform || 'youtube';
+    const isCloudinary = platform === 'cloudinary' || platform === 'direct' ||
+        (video.url && video.url.includes('cloudinary.com'));
 
-    if (isCloudinary && cloudinaryPlayer) {
-        // إيقاف يوتيوب تماماً
-        videoIframe.src = 'about:blank';
-        videoIframe.style.display = 'none';
-
-        // تشغيل كلاوديناري مع إمكانية الكتم والتحكم الكامل
-        cloudinaryPlayer.style.display = 'block';
-        cloudinaryPlayer.src = video.url;
-        cloudinaryPlayer.muted = false;
-        cloudinaryPlayer.onloadeddata = () => videoIframeContainer.classList.remove('loading');
-        cloudinaryPlayer.onerror = () => videoIframeContainer.classList.remove('loading');
-        cloudinaryPlayer.play().catch(() => {});
-    } else {
-        // إيقاف كلاوديناري تماماً
-        if (cloudinaryPlayer) {
-            cloudinaryPlayer.pause();
-            cloudinaryPlayer.muted = true;
-            cloudinaryPlayer.src = '';
-            cloudinaryPlayer.style.display = 'none';
-        }
-
-        // تشغيل يوتيوب
-        videoIframe.style.display = 'block';
-        videoIframe.src = getVideoEmbedUrl(video) || 'about:blank';
-        videoIframe.onload = () => videoIframeContainer.classList.remove('loading');
-        videoIframe.onerror = () => videoIframeContainer.classList.remove('loading');
+    if (cloudinaryPlayer) {
+        try { cloudinaryPlayer.pause(); } catch (_) {}
+        cloudinaryPlayer.removeAttribute('src');
+        cloudinaryPlayer.style.display = 'none';
     }
+    videoIframe.style.display = 'none';
+    videoIframe.src = 'about:blank';
 
-    // تحديث المشاهدات وتسجيل السجل
+    // 4. تشغيل المشغل المناسب بعد ظهور النافذة بإطار واحد
+    requestAnimationFrame(() => {
+        if (isCloudinary && cloudinaryPlayer) {
+            cloudinaryPlayer.style.display = 'block';
+            cloudinaryPlayer.setAttribute('playsinline', '');
+            cloudinaryPlayer.setAttribute('controls', '');
+            cloudinaryPlayer.src = video.url;
+            cloudinaryPlayer.load();
+
+            cloudinaryPlayer.onloadeddata = () => {
+                videoIframeContainer.classList.remove('loading');
+                cloudinaryPlayer.muted = false;
+                cloudinaryPlayer.play().catch(() => {
+                    // إذا حظر المتصفح الصوت التلقائي، يبدأ مكتوماً بدلاً من التجمد
+                    cloudinaryPlayer.muted = true;
+                    cloudinaryPlayer.play().catch(() => {});
+                });
+            };
+            cloudinaryPlayer.onerror = () => videoIframeContainer.classList.remove('loading');
+
+        } else {
+            const embedSrc = getVideoEmbedUrl(video);
+            if (!embedSrc || embedSrc === 'about:blank') {
+                videoIframeContainer.classList.remove('loading');
+                videoIframe.style.display = 'none';
+            } else {
+                videoIframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen');
+                videoIframe.style.display = 'block';
+                videoIframe.src = embedSrc;
+                videoIframe.onload = () => videoIframeContainer.classList.remove('loading');
+                videoIframe.onerror = () => videoIframeContainer.classList.remove('loading');
+            }
+        }
+    });
+
+    // 5. تحديث المشاهدات وتسجيل السجل
     if (video.id) {
-
-        const viewsRef = database.ref(
-            `videos/${video.id}/views`
-        );
-
+        const viewsRef = database.ref(`videos/${video.id}/views`);
         viewsRef.transaction(
-            currentViews => {
-                return (Number(currentViews) || 0) + 1;
-            },
+            currentViews => (Number(currentViews) || 0) + 1,
             (error, committed, snapshot) => {
-
-                if (error) {
-                    console.error('❌ خطأ تحديث المشاهدات:', error);
-                    return;
-                }
-
-                if (!committed) return;
-
+                if (error || !committed) return;
                 const newViews = Number(snapshot.val()) || 0;
-
                 video.views = newViews;
-
-                if (videoViews) {
-                    videoViews.textContent = `${newViews} 👁`;
-                }
+                if (videoViews) videoViews.textContent = `${newViews} 👁`;
             }
         );
 
-        // تسجيل سجل المشاهدة
         if (!fastMode && currentUser) {
-            database.ref(
-                `users/${currentUser.uid}/history/${video.id}`
-            ).set({
+            database.ref(`users/${currentUser.uid}/history/${video.id}`).set({
                 watchedAt: Date.now()
-            }).catch(error => {
-                console.error('خطأ في حفظ سجل المشاهدة:', error);
-            });
+            }).catch(() => {});
         }
     }
 
- 
-   // تحميل الفيديوهات المقترحة والتعليقات
+    // 6. تحميل الفيديوهات المقترحة والتعليقات
     loadSuggestedVideos(video.id);
     loadComments(video.id);
-   requestAnimationFrame(() => {
+
+    requestAnimationFrame(() => {
         if (typeof autoUpdateDurations === 'function') {
             autoUpdateDurations();
         }
@@ -2050,48 +2046,31 @@ if (video && video.userId) {
 
     if (fastMode) {
         const videoContent = document.querySelector('.video-player-content');
-        if (videoContent) {
-            videoContent.scrollTop = 0;
-        }
+        if (videoContent) videoContent.scrollTop = 0;
     }
 }
-   
 
- 
- function getVideoEmbedUrl(video) {
-    if (!video) return 'about:blank';
-
-    if (video.platform === 'youtube' && video.videoId) {
-        return `https://www.youtube.com/embed/${video.videoId}?autoplay=1&enablejsapi=1`;
+function getVideoEmbedUrl(video) {
+    const platform = video.platform || 'youtube';
+    if (platform === 'youtube') {
+        const ytId = video.videoId || extractYouTubeId(video.url);
+        return `https://youtube.com{ytId}?autoplay=1&playsinline=1&rel=0`;
     }
-
-    if (video.platform === 'cloudinary' && video.url) {
-        return video.url;
+    if (platform === 'vimeo') {
+        return `https://vimeo.com{video.videoId}?autoplay=1`;
     }
-
-    if (video.url) {
-        const url = video.url;
-        let id = null;
-
-        if (url.includes('youtu.be/')) {
-            id = url.split('youtu.be/')[1]?.split(/[?&#]/)[0];
-        } else if (url.includes('youtube.com/shorts/')) {
-            id = url.split('youtube.com/shorts/')[1]?.split(/[?&#]/)[0];
-        } else if (url.includes('youtube.com/embed/')) {
-            id = url.split('youtube.com/embed/')[1]?.split(/[?&#]/)[0];
-        } else if (url.includes('youtube.com')) {
-            id = url.split('v=')[1]?.split(/[?&#]/)[0];
-            if (!id) return url; // youtube.com but no recognizable video id
-        }
-
-        if (id) {
-            return `https://www.youtube.com/embed/${id}?autoplay=1&enablejsapi=1`;
-        }
-        return url;
+    if (platform === 'tiktok') {
+        return video.embedUrl || `https://tiktok.com{video.videoId}?autoplay=1`;
     }
-
+    if (platform === 'facebook') {
+        return `https://facebook.com{encodeURIComponent(video.url)}&show_text=false&autoplay=1`;
+    }
     return 'about:blank';
 }
+
+
+
+ 
         function updateVideoPlayerData(video) {
             
              
